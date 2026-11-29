@@ -1240,7 +1240,9 @@ const NUDGES = {
     coffee: { emoji: "☕", text: "sana kahve ısmarlıyor" },
     kiss:   { emoji: "😘", text: "sana bir öpücük gönderdi" },
     // Bugün geçen yıl → "Hatırladım"
-    remember: { emoji: "💜", text: null, page: "onthisday" }
+    remember: { emoji: "💜", text: null, page: "onthisday" },
+    // Oyun odası → "Haber ver" (sevgilin çevrimdışıyken)
+    game: { emoji: "🎮", text: "oyun odasında, gelsene! 🧠", page: "game" }
 };
 
 exports.onMoodLogged = onDocumentCreated("moodLogs/{id}", async (event) => {
@@ -1364,7 +1366,7 @@ exports.onNudge = onDocumentCreated("nudges/{id}", async (event) => {
             ? `${label.replace(/ bugün$/, "")}ki bir anınızı hatırladı`
             : "Eski bir anınızı hatırladı"),
         data: { page: nudge.page || "mood", type: "nudge" },
-        tag: nudge.page ? "remember" : "nudge",
+        tag: nudge.page === "game" ? "game" : nudge.page ? "remember" : "nudge",
         category: "love"
     });
 
@@ -1849,7 +1851,7 @@ exports.clearPresence = onCall(async (request) => {
 const AUTHORED_COLLECTIONS = [
     "memories", "photos", "songs", "dreams", "events",
     "misses", "moodLogs", "nudges", "letters", "letterContents", "questionAnswers",
-    "water", "reminders", "fridge", "notebook",
+    "water", "reminders", "fridge", "notebook", "games", "online",
     // Eski slider fotoğraflarında authorId yok; onlar çift silinince gider
     "sliderImages"
 ];
@@ -3456,5 +3458,32 @@ exports.yearlyCleanup = onSchedule({
 }, async () => {
 
     await yearlyCleanup(Number(istanbulDayKey(new Date()).slice(0, 4)));
+
+});
+
+
+
+// ═════════════════════════════════════════════════════════════
+// OYUN ODASI: Aynı Kafa davet bildirimi
+//
+// Biri "Çağır" deyince games/{id} oluşur (status: "invited"); sevgilisine
+// bildirim gider. Uygulama açıksa davet zaten ekranda belirir (js/game.js).
+// ═════════════════════════════════════════════════════════════
+
+exports.onGameCreated = onDocumentCreated("games/{id}", async (event) => {
+
+    const data = event.data?.data();
+
+    if (!data || data.status !== "invited" || !data.guestId || !data.hostId) return;
+
+    const name = await userName(data.hostId);
+
+    await sendPushToUser(data.guestId, {
+        title: `🧠 ${name} seni Aynı Kafa'ya çağırıyor`,
+        body: "Dokun, hemen başlayalım! ⚡",
+        data: { page: "game", type: "game" },
+        tag: "game",
+        category: "love"
+    });
 
 });

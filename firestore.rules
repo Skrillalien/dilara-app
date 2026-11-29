@@ -237,6 +237,46 @@ service cloud.firestore {
       allow delete: if signedIn() && resource.data.authorId == me();
     }
 
+    // ── Oyun odası (js/game.js) ─────────────────────────────
+    // online/{coupleId}_{uid}: herkes sadece kendi durumunu yazar.
+    match /online/{id} {
+
+      allow read: if signedIn() && inMyCouple(resource.data.coupleId);
+
+      allow create, update: if signedIn()
+        && request.resource.data.authorId == me()
+        && inMyCouple(request.resource.data.coupleId)
+        && id == request.resource.data.coupleId + '_' + me()
+        && request.resource.data.on is bool;
+
+      allow delete: if signedIn() && resource.data.authorId == me();
+    }
+
+    // games/{id}: çağıran (hostId) kurar; iki oyuncu da oyunu ilerletir
+    // ve cevap yazar. Oyuncular ve çift değiştirilemez.
+    match /games/{id} {
+
+      allow read: if signedIn() && inMyCouple(resource.data.coupleId);
+
+      allow create: if signedIn()
+        && request.resource.data.authorId == me()
+        && request.resource.data.hostId == me()
+        && inMyCouple(request.resource.data.coupleId)
+        && request.resource.data.guestId != me()
+        && request.resource.data.guestId in get(/databases/$(database)/documents/couples/$(request.resource.data.coupleId)).data.members
+        && request.resource.data.rounds is int
+        && request.resource.data.rounds >= 1 && request.resource.data.rounds <= 30
+        && request.resource.data.prompts is list
+        && request.resource.data.prompts.size() <= 30;
+
+      allow update: if signedIn()
+        && inMyCouple(resource.data.coupleId)
+        && (resource.data.hostId == me() || resource.data.guestId == me())
+        && !changes().hasAny(['coupleId', 'authorId', 'hostId', 'guestId', 'prompts', 'rounds', 'createdAt']);
+
+      allow delete: if signedIn() && resource.data.authorId == me();
+    }
+
     // ── Buzdolabı (js/fridge.js) ────────────────────────────
     // fridge/{coupleId}_{uid}: herkes kendi notunu yazar/siler;
     // sevgilisi sadece kalp (heartAt) bırakabilir.

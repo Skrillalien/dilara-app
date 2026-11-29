@@ -25,7 +25,7 @@
     } catch (e) {}
   </script>
 
-  <link rel="stylesheet" href="css/style.css?v=73">
+  <link rel="stylesheet" href="css/style.css?v=74">
   
   <link
     rel="stylesheet"
@@ -309,6 +309,9 @@
       </div>
       <button class="verify-card-close" onclick="dismissVerifyCard()" aria-label="Kapat">✕</button>
     </div>
+
+    <!-- Oyun odası: sevgilin uygulamadayken "Bir tur?" (js/game.js) -->
+    <div id="gameStrip" style="display:none;"></div>
 
     <!-- ── 1 · Şimdi senden bir şey bekleyen (sadece gerekince) ── -->
     <!-- Ona hatırlat: sadece bugün sana kurulmuş bir hatırlatma varsa (js/reminders.js) -->
@@ -1345,6 +1348,14 @@
   </div>
   
 </div>
+<!-- Oyun odası · Aynı Kafa (js/game.js) -->
+<div class="page game-page" id="page-game">
+  <div class="game-room" id="gameRoom"></div>
+</div>
+
+<!-- Gelen oyun daveti (js/game.js) -->
+<div class="game-invite" id="gameInvite"></div>
+
 <!-- Bottom nav -->
 <div class="bottom-nav">
   <button class="nav-btn active" id="nav-home" onclick="vibrate(); showPage('home')">
@@ -1358,6 +1369,16 @@
       <path d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/>
     </svg>
     Biz
+  </button>
+
+  <button class="nav-btn" id="nav-game" onclick="vibrate(); showPage('game')">
+    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M7.5 7h9a5 5 0 0 1 4.9 6l-.8 3.8a2.3 2.3 0 0 1-4 1L15 16H9l-1.6 1.8a2.3 2.3 0 0 1-4-1L2.6 13a5 5 0 0 1 4.9-6z" fill="currentColor" fill-opacity=".18"/>
+      <path d="M8 10v4M6 12h4"/>
+      <circle cx="15.5" cy="11" r=".9" fill="currentColor"/>
+      <circle cx="17.5" cy="13" r=".9" fill="currentColor"/>
+    </svg>
+    Oyun
   </button>
 
   <button class="nav-btn" id="settingsNavBtn" onclick="vibrate(); toggleSettings()">
@@ -2209,7 +2230,9 @@
     <script src="js/reminders.js?v=1"></script>
     <script src="js/fridge.js?v=2"></script>
     <script src="js/notebook.js?v=2"></script>
-    <script src="js/app.js?v=37"></script>
+    <script src="js/game-prompts.js?v=1"></script>
+    <script src="js/game.js?v=1"></script>
+    <script src="js/app.js?v=38"></script>
     <script src="js/brand.js?v=2"></script>
   
 </body>
