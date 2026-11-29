@@ -1,7 +1,11 @@
 // ─────────────────────────────────────────────────────────────
 // Aynı Kafa ipuçları (js/game.js)
 //
-// Her ipucu: "emoji|metin". Metin, aklına gelen İLK kelimeyi
+// Her ipucu: "emoji|metin". {X}, {X:gen}, {X:acc}, {X:dat}: oyunu
+// kuran telefon her ipucu için ikinizden birini rastgele seçer
+// ("{X:gen} rengi" → "Dilara'nın rengi" ya da "Berk'in rengi").
+//
+// Metin, aklına gelen İLK kelimeyi
 // yazdıracak kadar açık, ama tek bir doğru cevabı olmayacak kadar
 // geniş olmalı. "Karışık" konusu hepsinden seçer.
 // ─────────────────────────────────────────────────────────────
@@ -145,24 +149,24 @@ const GAME_PROMPTS = {
         "🏖️|Hayalimizdeki tatil",
         "🏠|Hayalimizdeki ev nerede?",
         "🐶|Bir gün evcil hayvanımız olursa ne olur?",
-        "🎁|Ona alınacak en güzel hediye",
+        "🎁|{X:dat} alınacak en güzel hediye",
         "😂|Bizi en çok güldüren şey",
         "🙈|En çok tartıştığımız konu",
         "🛌|Hafta sonu sabahı ne yaparız?",
         "🌙|Gece geç saatte ne yaparız?",
         "📱|En çok mesajlaştığımız saat",
-        "💌|Ona en çok söylediğim kelime",
-        "🗣️|Onun en sık kullandığı kelime",
-        "😴|Onun en tatlı huyu",
-        "😤|Onu en çok sinirlendiren şey",
-        "🥰|Onu en çok mutlu eden şey",
-        "🎨|Onun rengi",
-        "🌸|Onun çiçeği",
-        "🍫|Onun en sevdiği atıştırmalık",
-        "🎶|Onun en sevdiği şarkıcı",
-        "👟|Onun en çok giydiği şey",
-        "⏰|Onun her zaman geç kaldığı şey",
-        "🧸|Ona takılan bir lakap",
+        "💌|{X:dat} en çok söylenen tatlı söz",
+        "🗣️|{X:gen} en sık kullandığı kelime",
+        "😴|{X:gen} en tatlı huyu",
+        "😤|{X:acc} en çok sinirlendiren şey",
+        "🥰|{X:acc} en çok mutlu eden şey",
+        "🎨|{X:gen} rengi",
+        "🌸|{X:gen} çiçeği",
+        "🍫|{X:gen} en sevdiği atıştırmalık",
+        "🎶|{X:gen} en sevdiği şarkıcı",
+        "👟|{X:gen} en çok giydiği şey",
+        "⏰|{X:gen} hep geç kaldığı şey",
+        "🧸|{X:dat} takılan bir lakap",
         "📸|En sevdiğimiz fotoğrafta neredeyiz?",
         "🚗|Yolculukta çalan şarkı türü",
         "🎂|Bir sonraki doğum gününde ne yapalım?",
@@ -185,8 +189,8 @@ const GAME_PROMPTS = {
         "😢|Kim filmde daha çok ağlar? (isim yaz)",
         "🌅|İlk buluşmamızı tek kelimeyle anlat",
         "💑|İlişkimizin en güzel yanı",
-        "🫶|Ona en çok teşekkür ettiğim şey",
-        "🤗|Kötü bir günde ona ne iyi gelir?",
+        "🫶|{X:gen} en güzel özelliği",
+        "🤗|Kötü bir günde {X:dat} ne iyi gelir?",
         "🎉|Birlikte en eğlendiğimiz gün",
         "🌧️|Yağmurlu bir günde ne yaparız?",
         "🧳|Tatile giderken ilk unuttuğumuz şey",
@@ -194,7 +198,7 @@ const GAME_PROMPTS = {
         "🍰|Kutlamalarda yediğimiz tatlı",
         "🏡|Hayalimizdeki evde olmazsa olmaz",
         "🐾|Birlikte gördüğümüz en tatlı hayvan",
-        "💬|Ona ilk attığım mesajda ne vardı?"
+        "💬|İlk mesajlaşmamızı tek kelimeyle anlat"
     ],
 
     place: [

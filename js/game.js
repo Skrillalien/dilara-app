@@ -16,7 +16,6 @@
 // yenilenir, arka plana alınınca kapanır. Sadece oyun için kullanılır.
 // ─────────────────────────────────────────────────────────────
 
-const GAME_ROUND_MS = 20000;
 const GAME_COUNTDOWN_MS = 3000;
 const GAME_REVEAL_MS = 4500;
 const GAME_INVITE_MS = 40000;
@@ -32,6 +31,7 @@ let gameGames = [];
 let gameOffset = 0;                     // sunucu saati - telefon saati (ms)
 let gameRounds = 10;
 let gameTopic = "mix";
+let gameRoundSec = 20;                  // tur süresi: 10–30 sn, 5'er adım
 let gameView = "";                      // ekrandaki görünümün anahtarı
 let gameStageKey = "";
 let gameTicker = null;
@@ -44,6 +44,7 @@ let gameSentRound = null;               // bu turda cevabımı gönderdim mi
 try {
     gameRounds = Number(localStorage.getItem("gameRounds")) || 10;
     gameTopic = localStorage.getItem("gameTopic") || "mix";
+    gameRoundSec = Math.min(30, Math.max(10, Number(localStorage.getItem("gameRoundSec")) || 20));
 } catch {}
 
 // ── Yardımcılar ─────────────────────────────────────────────
@@ -93,6 +94,12 @@ function gamePartnerOnline() {
 function gamePrompt(raw) {
     const [emoji, ...rest] = String(raw || "").split("|");
     return { emoji: rest.length ? emoji : "🧠", text: rest.length ? rest.join("|") : emoji };
+}
+
+// Oyunun tur süresi (eski oyunlarda 20 sn)
+function gameRoundMs(g) {
+    const sec = Number(g?.roundSec) || 20;
+    return Math.min(30, Math.max(10, sec)) * 1000;
 }
 
 // ── Eşleşme: büyük/küçük harf, i/ı, ş/s … fark etmez ────────
@@ -413,7 +420,7 @@ function renderGameInvite() {
         <div class="game-invite-card">
             <div class="game-invite-emoji">🧠</div>
             <b>${gameEsc(gamePartnerName())} seni çağırıyor</b>
-            <small>Aynı Kafa · ${g.rounds} tur · ${topic.emoji} ${topic.label}</small>
+            <small>Aynı Kafa · ${g.rounds} tur · ${gameRoundMs(g) / 1000} sn · ${topic.emoji} ${topic.label}</small>
             <div class="game-invite-bar"><i id="gameInviteBar"></i></div>
             <button type="button" class="game-btn" onclick="joinGame('${g.id}', this)">⚡ Katıl</button>
             <button type="button" class="game-btn soft" onclick="declineGame('${g.id}')">Şimdi değil</button>
@@ -531,7 +538,7 @@ function renderGamePage(force = false) {
     }
 
     const stats = gameStats();
-    const key = `room:${gamePartner() ? 1 : 0}:${gamePartnerOnline()}:${gameRounds}:${gameTopic}:${stats?.last?.id || ""}:${stats?.count || 0}`;
+    const key = `room:${gamePartner() ? 1 : 0}:${gamePartnerOnline()}:${gameRounds}:${gameTopic}:${gameRoundSec}:${stats?.last?.id || ""}:${stats?.count || 0}`;
 
     if (force || gameView !== key) {
         gameView = key;
@@ -579,12 +586,18 @@ function gameRoomHtml(stats) {
             <div class="game-card-emoji">🧠</div>
             <h3>Aynı Kafa</h3>
             ${partnerOn ? `
-                <p>Aynı ipucu, 20 saniye. Aynı kelimeyi yazarsanız puan!</p>
+                <p>Aynı ipucu, ${gameRoundSec} saniye. Aynı kelimeyi yazarsanız puan!</p>
                 <div class="game-chips">
                     ${GAME_ROUND_OPTIONS.map(n => `<button type="button" class="${gameRounds === n ? "on" : ""}" onclick="setGameRounds(${n})">${n} tur</button>`).join("")}
                 </div>
                 <div class="game-chips">
                     ${GAME_TOPICS.map(t => `<button type="button" class="${gameTopic === t.key ? "on" : ""}" onclick="setGameTopic('${t.key}')">${t.emoji} ${t.label}</button>`).join("")}
+                </div>
+                <div class="game-time">
+                    <span>⏱ Süre</span>
+                    <button type="button" aria-label="5 sn azalt" ${gameRoundSec <= 10 ? "disabled" : ""} onclick="stepGameTime(-5)">−</button>
+                    <b>${gameRoundSec} sn</b>
+                    <button type="button" aria-label="5 sn artır" ${gameRoundSec >= 30 ? "disabled" : ""} onclick="stepGameTime(5)">+</button>
                 </div>
                 <button type="button" class="game-btn white" onclick="callGame(this)">🎮 ${gameEsc(name)}'${gameSuffix(name)} çağır</button>
             ` : `
@@ -643,6 +656,13 @@ function setGameRounds(n) {
     renderGamePage();
 }
 
+function stepGameTime(delta) {
+    gameRoundSec = Math.min(30, Math.max(10, gameRoundSec + delta));
+    try { localStorage.setItem("gameRoundSec", String(gameRoundSec)); } catch {}
+    window.appHaptics?.light?.();
+    renderGamePage();
+}
+
 function setGameTopic(key) {
     gameTopic = key;
     try { localStorage.setItem("gameTopic", key); } catch {}
@@ -650,31 +670,67 @@ function setGameTopic(key) {
     renderGamePage();
 }
 
-// İpuçlarını seç: yakın zamanda çıkanlar tekrar gelmesin
+// Türkçe ekler: "Dilara'nın / Berk'in", "Dilara'yı / Berk'i", "Dilara'ya / Berk'e"
+function gameNameWith(name, kind) {
+
+    const lower = String(name).toLocaleLowerCase("tr-TR");
+    const vowels = lower.match(/[aeıioöuü]/g);
+    const last = vowels ? vowels[vowels.length - 1] : "e";
+    const endsVowel = /[aeıioöuü]$/.test(lower);
+    const four = { a: "ı", ı: "ı", e: "i", i: "i", o: "u", u: "u", ö: "ü", ü: "ü" }[last] || "i";
+    const two = "aıou".includes(last) ? "a" : "e";
+
+    if (kind === "gen") return `${name}'${endsVowel ? "n" : ""}${four}n`;
+    if (kind === "acc") return `${name}'${endsVowel ? "y" : ""}${four}`;
+    if (kind === "dat") return `${name}'${endsVowel ? "y" : ""}${two}`;
+
+    return name;
+
+}
+
+// "{X:gen} rengi" → "Dilara'nın rengi" ya da "Berk'in rengi" (rastgele)
+function gameFillPrompt(raw) {
+
+    if (!String(raw).includes("{X")) return raw;
+
+    const name = Math.random() < .5 ? gameMyName() : gamePartnerName();
+    const text = String(raw).replace(/\{X(?::(gen|acc|dat))?\}/g, (_, kind) => gameNameWith(name, kind));
+
+    // Cümle başındaki ad büyük harfle kalır; "İlk …" gibi başlangıçlar değişmez
+    return text;
+
+}
+
+// İpuçlarını seç: daha önce çıkmamış olanlar önce, hepsi çıkınca en
+// eskiden çıkanlar. İki telefonun da oynadığı bütün oyunlara bakılır,
+// böylece aynı ipucu art arda iki oyunda gelmez.
 function gamePickPrompts(topic, count) {
 
     const pool = topic === "mix"
         ? [...GAME_PROMPTS.general, ...GAME_PROMPTS.food, ...GAME_PROMPTS.us, ...GAME_PROMPTS.place]
         : [...(GAME_PROMPTS[topic] || GAME_PROMPTS.general)];
 
-    let recent = [];
-    try { recent = JSON.parse(localStorage.getItem("gameRecent") || "[]"); } catch {}
+    const lastUsed = {};
 
-    const fresh = pool.filter(p => !recent.includes(p));
-    const source = fresh.length >= count ? fresh : pool;
+    gameGames.forEach(g => {
+        const keys = g.promptKeys || g.prompts || [];
+        const at = g.createdAt || 0;
+        keys.forEach(k => { if ((lastUsed[k] || 0) < at) lastUsed[k] = at; });
+    });
 
-    for (let i = source.length - 1; i > 0; i--) {
+    const keys = pool
+        .map(k => ({ k, at: lastUsed[k] || 0, r: Math.random() }))
+        .sort((a, b) => a.at - b.at || a.r - b.r)
+        .slice(0, count)
+        .map(x => x.k);
+
+    // Aynı oyunda sıra karışık olsun
+    for (let i = keys.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
-        [source[i], source[j]] = [source[j], source[i]];
+        [keys[i], keys[j]] = [keys[j], keys[i]];
     }
 
-    const picked = source.slice(0, count);
-
-    try {
-        localStorage.setItem("gameRecent", JSON.stringify([...picked, ...recent].slice(0, 150)));
-    } catch {}
-
-    return picked;
+    return { keys, prompts: keys.map(gameFillPrompt) };
 
 }
 
@@ -693,11 +749,15 @@ async function callGame(button) {
 
     try {
 
+        const picked = gamePickPrompts(gameTopic, gameRounds);
+
         await window.firebase.createGame({
             guestId: partner,
             rounds: gameRounds,
+            roundSec: gameRoundSec,
             topic: gameTopic,
-            prompts: gamePickPrompts(gameTopic, gameRounds)
+            prompts: picked.prompts,
+            promptKeys: picked.keys
         });
 
         window.appHaptics?.light?.();
@@ -839,7 +899,7 @@ function renderGameStage(g) {
         stage.innerHTML = `
             <div class="gp-ring">
                 <svg viewBox="0 0 110 110"><circle cx="55" cy="55" r="48" class="bg"/><circle cx="55" cy="55" r="48" class="fg" id="gpRing"/></svg>
-                <b id="gpSec">20</b>
+                <b id="gpSec">${gameRoundMs(g) / 1000}</b>
             </div>
             <div class="gp-prompt"><small>AKLINA İLK GELEN</small><div>${gameEsc(p.text)} ${gameEsc(p.emoji)}</div></div>
         `;
@@ -957,7 +1017,7 @@ function submitGameAnswer() {
         return;
     }
 
-    if (gameNow() - g.phaseAt > GAME_ROUND_MS + 300) return;
+    if (gameNow() - g.phaseAt > gameRoundMs(g) + 300) return;
 
     gameSentRound = g.round;
 
@@ -1143,7 +1203,8 @@ function gameTick() {
 
     } else if (g.phase === "play") {
 
-        const left = Math.max(0, GAME_ROUND_MS - elapsed);
+        const roundMs = gameRoundMs(g);
+        const left = Math.max(0, roundMs - elapsed);
         const sec = document.getElementById("gpSec");
         const ring = document.getElementById("gpRing");
 
@@ -1153,7 +1214,7 @@ function gameTick() {
             sec.classList.toggle("hurry", left < 5000);
         }
 
-        if (ring) ring.style.strokeDashoffset = String(301.6 * (1 - left / GAME_ROUND_MS));
+        if (ring) ring.style.strokeDashoffset = String(301.6 * (1 - left / roundMs));
 
         // Süre bitmek üzere ve yazılmış bir şey varsa kendiliğinden gönder
         const input = document.getElementById("gpInput");
@@ -1162,7 +1223,7 @@ function gameTick() {
         const a = gameAnswers(g, g.round);
         const both = a[g.hostId] != null && a[g.guestId] != null;
 
-        if (both || elapsed >= GAME_ROUND_MS + 800) {
+        if (both || elapsed >= roundMs + 800) {
             gameTryAdvance(g, { status: "playing", phase: "play", round: g.round }, { phase: "reveal" });
         }
 
