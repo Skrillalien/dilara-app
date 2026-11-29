@@ -1940,6 +1940,167 @@ async function sendNudge(type, extra = {}) {
 
 }
 
+// ── Oyun odası (js/game.js) ─────────────────────────────────
+// online/{coupleId}_{uid} = { coupleId, authorId, on, at (sunucu), local }
+//   Uygulama ekrandayken ~25 sn'de bir yenilenir; arka plana alınınca on:false.
+//   Kendi kaydımızdaki at - local farkı = telefon saatinin sunucuya göre kayması.
+// games/{id} = { coupleId, authorId=hostId, hostId, guestId, status, phase,
+//   round, rounds, topic, prompts[], answers{round:{uid:text}}, phaseAt, … }
+
+async function setOnline(on) {
+
+    const user = auth.currentUser;
+    const coupleId = await getMyCouple();
+
+    if (!user || !coupleId) return;
+
+    await setDoc(doc(db, "online", `${coupleId}_${user.uid}`), {
+        coupleId,
+        authorId: user.uid,
+        on: !!on,
+        at: serverTimestamp(),
+        local: Date.now()
+    });
+
+}
+
+function listenOnline(callback) {
+
+    let unsubscribe = null;
+    let stopped = false;
+
+    getMyCouple().then(coupleId => {
+
+        if (!coupleId || stopped) return;
+
+        unsubscribe = onSnapshot(
+            query(collection(db, "online"), where("coupleId", "==", coupleId)),
+            snap => {
+                const out = {};
+                snap.docs.forEach(d => {
+                    // Yazılmayı bekleyen kendi kaydımızın saati henüz yok
+                    if (d.metadata.hasPendingWrites) return;
+                    out[d.get("authorId")] = {
+                        on: !!d.get("on"),
+                        at: d.get("at")?.toMillis?.() || 0,
+                        local: d.get("local") || 0
+                    };
+                });
+                callback(out);
+            },
+            error => console.error("Çevrimiçi durumu dinlenemedi:", error)
+        );
+
+    });
+
+    return () => {
+        stopped = true;
+        unsubscribe?.();
+    };
+
+}
+
+function listenGames(callback) {
+
+    let unsubscribe = null;
+    let stopped = false;
+
+    getMyCouple().then(coupleId => {
+
+        if (!coupleId || stopped) return;
+
+        unsubscribe = onSnapshot(
+            query(collection(db, "games"), where("coupleId", "==", coupleId)),
+            snap => {
+                callback(snap.docs.map(d => {
+                    const data = d.data({ serverTimestamps: "estimate" });
+                    return {
+                        id: d.id,
+                        ...data,
+                        createdAt: data.createdAt?.toMillis?.() || 0,
+                        phaseAt: data.phaseAt?.toMillis?.() || 0,
+                        endedAt: data.endedAt?.toMillis?.() || 0
+                    };
+                }));
+            },
+            error => console.error("Oyunlar dinlenemedi:", error)
+        );
+
+    });
+
+    return () => {
+        stopped = true;
+        unsubscribe?.();
+    };
+
+}
+
+async function createGame({ guestId, rounds, topic, prompts }) {
+
+    const user = auth.currentUser;
+    const coupleId = await getMyCouple();
+
+    if (!user || !coupleId) throw new Error("COUPLE_NOT_FOUND");
+
+    const ref = await addDoc(collection(db, "games"), {
+        coupleId,
+        authorId: user.uid,
+        hostId: user.uid,
+        guestId,
+        game: "aynikafa",
+        status: "invited",
+        phase: "lobby",
+        round: 0,
+        rounds,
+        topic,
+        prompts,
+        answers: {},
+        createdAt: serverTimestamp(),
+        phaseAt: serverTimestamp()
+    });
+
+    return ref.id;
+
+}
+
+// Oyunu bir sonraki aşamaya taşı. İki telefon da aynı anda denese bile
+// sadece biri geçer: beklenen durum (status/phase/round) değiştiyse vazgeçer.
+async function advanceGame(id, expect, data) {
+
+    const ref = doc(db, "games", id);
+
+    return runTransaction(db, async tx => {
+
+        const snap = await tx.get(ref);
+
+        if (!snap.exists()) return false;
+
+        const cur = snap.data();
+
+        if (expect.status && cur.status !== expect.status) return false;
+        if (expect.phase && cur.phase !== expect.phase) return false;
+        if (expect.round != null && cur.round !== expect.round) return false;
+
+        tx.update(ref, { ...data, phaseAt: serverTimestamp() });
+
+        return true;
+
+    });
+
+}
+
+async function answerGame(id, round, text) {
+
+    const user = auth.currentUser;
+
+    if (!user) return;
+
+    await updateDoc(doc(db, "games", id), {
+        [`answers.${round}.${user.uid}`]: String(text || "").slice(0, 40)
+    });
+
+}
+
 // ── Defter (js/notebook.js) ─────────────────────────────────
 // notebook/{id} = { coupleId, authorId (yazan), subjectId (anlatılan),
 //   kind: "fact" | "idea", secret, … }
@@ -2770,6 +2931,12 @@ window.firebase = {
     listenReminders,
     listenFridge,
     listenNotebook,
+    setOnline,
+    listenOnline,
+    listenGames,
+    createGame,
+    advanceGame,
+    answerGame,
     addNotebookEntry,
     updateNotebookEntry,
     deleteNotebookEntry,

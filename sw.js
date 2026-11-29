@@ -60,7 +60,7 @@ firebase.initializeApp({
 
 firebase.messaging();
 
-const CACHE_NAME = "kalpkalbe-v0.19.1";
+const CACHE_NAME = "kalpkalbe-v0.20.0";
 
 const FILES_TO_CACHE = [
   "./",
