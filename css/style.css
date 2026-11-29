@@ -11586,3 +11586,31 @@ body.is-scrolling *::after{
 .gd-row b{ flex:0 0 auto; max-width:50%; text-align:right; overflow-wrap:anywhere; }
 .gd-row b.y{ color:#4ade80; }
 .gd-row b.n{ color:#fda4af; }
+
+/* Tur süresi: − 20 sn + */
+.game-time{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    margin:2px 0 4px;
+    font-size:12.5px;
+}
+
+.game-time span{ flex:1; color:rgba(246,240,255,.85); }
+
+.game-time button{
+    width:32px;
+    height:32px;
+    border:1px solid var(--g-line);
+    border-radius:50%;
+    background:rgba(0,0,0,.22);
+    color:var(--g-text);
+    font-family:inherit;
+    font-size:18px;
+    line-height:1;
+    cursor:pointer;
+}
+
+.game-time button:disabled{ opacity:.35; }
+
+.game-time b{ min-width:50px; font-size:15px; text-align:center; }

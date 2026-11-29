@@ -2035,7 +2035,7 @@ function listenGames(callback) {
 
 }
 
-async function createGame({ guestId, rounds, topic, prompts }) {
+async function createGame({ guestId, rounds, roundSec, topic, prompts, promptKeys }) {
 
     const user = auth.currentUser;
     const coupleId = await getMyCouple();
@@ -2052,8 +2052,10 @@ async function createGame({ guestId, rounds, topic, prompts }) {
         phase: "lobby",
         round: 0,
         rounds,
+        roundSec: roundSec || 20,
         topic,
         prompts,
+        promptKeys: promptKeys || prompts,
         answers: {},
         createdAt: serverTimestamp(),
         phaseAt: serverTimestamp()

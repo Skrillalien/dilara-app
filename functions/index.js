@@ -1242,7 +1242,16 @@ const NUDGES = {
     // Bugün geçen yıl → "Hatırladım"
     remember: { emoji: "💜", text: null, page: "onthisday" },
     // Oyun odası → "Haber ver" (sevgilin çevrimdışıyken)
-    game: { emoji: "🎮", text: "oyun odasında, gelsene! 🧠", page: "game" }
+    game: {
+        emoji: "🎮",
+        text: [
+            "seninle biraz vakit geçirmek istiyor 💜 Oyun odasında seni bekliyor",
+            "aynı kafada mıyız diye merak ediyor 🧠💞 Gelsene, bir tur oynayalım",
+            "seni özledi, birlikte bir oyun oynamak istiyor 🥰",
+            "oyun odasında seni bekliyor 💜 Hadi bir tur, sadece ikimiz"
+        ],
+        page: "game"
+    }
 };
 
 exports.onMoodLogged = onDocumentCreated("moodLogs/{id}", async (event) => {
@@ -1362,7 +1371,9 @@ exports.onNudge = onDocumentCreated("nudges/{id}", async (event) => {
 
     await sendPushToUser(partnerId, {
         title: `${nudge.emoji} ${await userName(data.authorId)}`,
-        body: nudge.text || (label
+        body: (Array.isArray(nudge.text)
+            ? nudge.text[Math.floor(Math.random() * nudge.text.length)]
+            : nudge.text) || (label
             ? `${label.replace(/ bugün$/, "")}ki bir anınızı hatırladı`
             : "Eski bir anınızı hatırladı"),
         data: { page: nudge.page || "mood", type: "nudge" },
