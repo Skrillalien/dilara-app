@@ -98,8 +98,11 @@ function renderThemeFx() {
 
   const theme = THEME_BY_ID[currentTheme];
 
+  let front = document.getElementById('themeFxFront');
+
   if (!theme?.fx) {
     layer?.remove();
+    front?.remove();
     return;
   }
 
@@ -144,7 +147,27 @@ function renderThemeFx() {
     }
   }
 
-  layer.innerHTML = items.join('');
+  // Parçacıkların çoğu kartların arkasında; ~10'da 1'i önden geçsin
+  // (yıldız, gün batımı gibi sabit arka planlar hep arkada kalır)
+  const moving = items.filter(html => /fx-(flake|petal|fly)/.test(html));
+  const frontCount = Math.round(moving.length / 10);
+  const frontItems = moving.slice(0, frontCount);
+
+  layer.innerHTML = items.filter(html => !frontItems.includes(html)).join('');
+
+  if (frontItems.length) {
+    if (!front) {
+      front = document.createElement('div');
+      front.id = 'themeFxFront';
+      front.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(front);
+    }
+    front.className = `theme-fx front fx-${theme.fx}`;
+    front.classList.toggle('still', !themeFxEnabled());
+    front.innerHTML = frontItems.join('');
+  } else {
+    front?.remove();
+  }
 
 }
 
