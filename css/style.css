@@ -12135,3 +12135,149 @@ body.is-scrolling *::after{
 }
 
 .love-sheet .rem-chips{ flex-wrap:wrap; overflow:visible; }
+
+/* ─────────────────────────────────────────────────────────────
+   Oyun odası + Aşk Puanı: temaya göre renkler
+   • Oda, temanın kendi arka planı üzerine vurgu ışıkları
+   • Açık temalarda açık oda, koyu yazı
+   • Hareketli temalarda kartlar dolu; parçacıklar arkadan geçmez
+   ───────────────────────────────────────────────────────────── */
+
+.page.game-page{
+    --g-text:#f6f0ff;
+    --g-text-soft:rgba(246,240,255,.85);
+    --g-muted:rgba(246,240,255,.62);
+    --g-line:rgba(255,255,255,.12);
+    --g-soft:rgba(255,255,255,.06);
+    --g-soft2:rgba(255,255,255,.1);
+    --g-deep:rgba(0,0,0,.22);
+    --g-dot:rgba(255,255,255,.08);
+    --g-card-base:rgba(var(--bg-rgb), .55);
+    --g-ok:#4ade80;
+    --g-warn:#fcd34d;
+    --g-bad:#fda4af;
+    background:
+        radial-gradient(120% 55% at 50% 0%, rgba(var(--accent2-rgb), .26), transparent 62%),
+        radial-gradient(80% 45% at 100% 55%, rgba(var(--accent-rgb), .2), transparent 62%),
+        linear-gradient(180deg, rgba(var(--accent-rgb), .08), transparent 45%),
+        var(--bg);
+}
+
+[data-light] .page.game-page{
+    --g-text:var(--text);
+    --g-text-soft:rgba(var(--text-rgb), .78);
+    --g-muted:rgba(var(--text-rgb), .58);
+    --g-line:rgba(var(--text-rgb), .12);
+    --g-soft:rgba(var(--text-rgb), .04);
+    --g-soft2:rgba(var(--text-rgb), .06);
+    --g-deep:rgba(var(--text-rgb), .06);
+    --g-dot:rgba(var(--text-rgb), .07);
+    --g-card-base:rgba(255,255,255,.72);
+    --g-ok:var(--success);
+    --g-warn:#b45309;
+    --g-bad:#e11d48;
+    background:
+        radial-gradient(120% 55% at 50% 0%, rgba(var(--accent2-rgb), .16), transparent 62%),
+        radial-gradient(80% 45% at 100% 55%, rgba(var(--accent-rgb), .12), transparent 62%),
+        var(--bg);
+}
+
+/* Hareketli temalar: arka plan efektleri görünsün ama kartlar dolu olsun */
+[data-fx] .game-card,
+[data-fx] .love-wallet,
+[data-fx] .love-coupon,
+[data-fx] .love-ticket,
+[data-fx] .gp-prompt,
+[data-fx] .gp-reveal div,
+[data-fx] .game-soon,
+[data-fx] .love-empty,
+[data-fx] .game-stats div,
+[data-fx] .gp-status span{
+    background-color:rgba(var(--bg-rgb), .9);
+}
+
+[data-fx][data-light] .game-card,
+[data-fx][data-light] .love-wallet,
+[data-fx][data-light] .love-coupon,
+[data-fx][data-light] .love-ticket,
+[data-fx][data-light] .gp-prompt,
+[data-fx][data-light] .gp-reveal div,
+[data-fx][data-light] .game-soon,
+[data-fx][data-light] .love-empty,
+[data-fx][data-light] .game-stats div,
+[data-fx][data-light] .gp-status span{
+    background-color:rgba(255,255,255,.9);
+}
+
+.page.game-page::before{ background-image:radial-gradient(var(--g-dot) 1px, transparent 1.5px); }
+
+[data-fx] .page.game-page::before{ display:none; }
+
+.game-card{ background-color:var(--g-card-base); }
+.game-card p,
+.game-time span{ color:var(--g-text-soft); }
+.game-card p b{ color:var(--g-text); }
+
+.game-pa span{ border-color:var(--g-line); background:var(--g-soft); }
+.game-pa.on span{ border-color:var(--g-ok); }
+.game-pa.on em{ color:var(--g-ok); }
+
+.game-chips button,
+.game-time button{ background:var(--g-deep); }
+
+.game-btn.ghost,
+.game-btn.soft{
+    border-color:var(--g-line);
+    background:var(--g-soft2);
+}
+
+.game-stats div{ border-color:var(--g-line); background:var(--g-soft); }
+.game-card .game-stats div{ background:var(--g-deep); }
+
+[data-light] .game-btn.white{ box-shadow:0 6px 16px rgba(var(--text-rgb), .12); }
+
+[data-light] .game-chips button.on,
+[data-light] .love-tabs button.on{
+    background:linear-gradient(135deg, var(--accent), var(--accent2));
+    color:var(--on-accent);
+}
+
+.gp-ring .bg{ stroke:var(--g-line); }
+.gp-input{ background:var(--g-soft); }
+.gp-status span{ background:var(--g-soft); }
+.gp-status span.ok{ color:var(--g-ok); }
+.gp-reveal div{ border-color:var(--g-line); background:var(--g-soft); }
+.gp-reveal.same div{ border-color:var(--g-ok); }
+.gp-reveal.near div{ border-color:var(--g-warn); }
+.gp-dots i{ background:var(--g-line); }
+.gp-dots i.y{ background:var(--g-ok); }
+.gp-dots i.n{ background:var(--g-bad); opacity:.6; }
+.gp-result b.ok{ color:var(--g-ok); }
+.gp-result b.near{ color:var(--g-warn); }
+.gp-result b.no{ color:var(--g-bad); }
+.gp-gone{ color:var(--g-warn); }
+.gd-row b.y{ color:var(--g-ok); }
+.gd-row b.n{ color:var(--g-bad); }
+
+.bm-vs{ background:var(--bg); }
+
+.love-wallet{ border-color:var(--g-line); background-color:var(--g-card-base); }
+.love-wallet-text em{ color:var(--g-ok); }
+.love-wallet-go,
+.love-back,
+.love-tabs button{ background:var(--g-soft2); }
+.love-back{ border-color:var(--g-line); }
+.love-coupon{ border-color:var(--g-line); background:var(--g-soft); }
+.love-coupon::before,
+.love-coupon::after{ background:var(--bg); }
+.love-price.no{ background:var(--g-soft2); }
+.love-ideas button{ border-color:var(--g-line); }
+.love-jar{ border-color:var(--g-line); }
+.love-jar::before{ background:var(--g-line); }
+.love-jar-done,
+.love-recent b.plus{ color:var(--g-ok); }
+.love-recent b.minus{ color:var(--g-bad); }
+
+[data-light] .love-jar > b{ color:#fff; }
+
+[data-light] .bm-opt.sel{ outline-color:rgba(var(--text-rgb), .75); }
