@@ -249,8 +249,10 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Kimlik = coupleId; belge henüz yokken de okunabilsin
+    // (yoksa dinleyici "izin yok" hatasıyla kapanır)
     match /jars/{id} {
-      allow read: if signedIn() && inMyCouple(resource.data.coupleId);
+      allow read: if signedIn() && inMyCouple(id);
       allow write: if false;
     }
 

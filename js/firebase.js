@@ -1974,10 +1974,20 @@ function listenLove(callback) {
             emit();
         }, err("kullanım")));
 
-        unsubs.push(onSnapshot(doc(db, "jars", coupleId), snap => {
-            state.jar = snap.exists() ? snap.data() : null;
-            emit();
-        }, err("kavanoz")));
+        // Kavanoz: hata olursa (ör. bağlantı) birkaç saniye sonra yeniden dinle
+        let jarTries = 0;
+        const listenJar = () => {
+            const unsub = onSnapshot(doc(db, "jars", coupleId), snap => {
+                jarTries = 0;
+                state.jar = snap.exists() ? snap.data() : null;
+                emit();
+            }, error => {
+                err("kavanoz")(error);
+                if (!stopped && jarTries++ < 5) setTimeout(listenJar, 4000 * jarTries);
+            });
+            unsubs.push(unsub);
+        };
+        listenJar();
 
     });
 
