@@ -269,13 +269,13 @@ service cloud.firestore {
         && request.resource.data.prompts is list
         && request.resource.data.prompts.size() <= 30
         && request.resource.data.get('roundSec', 20) is int
-        && request.resource.data.get('roundSec', 20) >= 10
+        && request.resource.data.get('roundSec', 20) >= 3
         && request.resource.data.get('roundSec', 20) <= 30;
 
       allow update: if signedIn()
         && inMyCouple(resource.data.coupleId)
         && (resource.data.hostId == me() || resource.data.guestId == me())
-        && !changes().hasAny(['coupleId', 'authorId', 'hostId', 'guestId', 'prompts', 'promptKeys', 'rounds', 'roundSec', 'createdAt']);
+        && !changes().hasAny(['coupleId', 'authorId', 'hostId', 'guestId', 'game', 'prompts', 'promptKeys', 'rounds', 'roundSec', 'createdAt']);
 
       allow delete: if signedIn() && resource.data.authorId == me();
     }

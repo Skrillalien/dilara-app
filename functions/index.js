@@ -3488,9 +3488,12 @@ exports.onGameCreated = onDocumentCreated("games/{id}", async (event) => {
     if (!data || data.status !== "invited" || !data.guestId || !data.hostId) return;
 
     const name = await userName(data.hostId);
+    const title = data.game === "bumu"
+        ? `⚡ ${name} seni bir tur "Bu mu, O mu?" oynamaya çağırıyor`
+        : `🧠 ${name} seni Aynı Kafa'ya çağırıyor`;
 
     await sendPushToUser(data.guestId, {
-        title: `🧠 ${name} seni Aynı Kafa'ya çağırıyor`,
+        title,
         body: "Dokun, hemen başlayalım! ⚡",
         data: { page: "game", type: "game" },
         tag: "game",
