@@ -292,6 +292,7 @@ function startWaitingApp(inviteCode) {
     startFridge();
     startNotebook();
     startGame();
+    startLove();
     loadLastMemory();
     loadNextEvent();
     updateMemoryAuthorInfo();
@@ -445,6 +446,7 @@ function checkUserSelection() {
             startFridge();
             startNotebook();
             startGame();
+            startLove();
             startOnThisDay();
             startProximity();
 

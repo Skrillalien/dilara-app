@@ -1940,6 +1940,117 @@ async function sendNudge(type, extra = {}) {
 
 }
 
+// ── Aşk Puanı (js/love.js) ──────────────────────────────────
+// Puan / kavanoz / kupon alma sunucuda (functions); kuponlarını
+// herkes kendisi yazar.
+
+function listenLove(callback) {
+
+    const state = { points: {}, coupons: [], uses: [], jar: null };
+    const unsubs = [];
+    let stopped = false;
+
+    const emit = () => callback({ ...state });
+
+    getMyCouple().then(coupleId => {
+
+        if (!coupleId || stopped) return;
+
+        const err = what => error => console.error(`Aşk puanı (${what}) dinlenemedi:`, error);
+
+        unsubs.push(onSnapshot(query(collection(db, "points"), where("coupleId", "==", coupleId)), snap => {
+            state.points = {};
+            snap.docs.forEach(d => { state.points[d.get("authorId")] = d.data(); });
+            emit();
+        }, err("puan")));
+
+        unsubs.push(onSnapshot(query(collection(db, "coupons"), where("coupleId", "==", coupleId)), snap => {
+            state.coupons = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+            emit();
+        }, err("kupon")));
+
+        unsubs.push(onSnapshot(query(collection(db, "couponUses"), where("coupleId", "==", coupleId)), snap => {
+            state.uses = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+            emit();
+        }, err("kullanım")));
+
+        unsubs.push(onSnapshot(doc(db, "jars", coupleId), snap => {
+            state.jar = snap.exists() ? snap.data() : null;
+            emit();
+        }, err("kavanoz")));
+
+    });
+
+    return () => {
+        stopped = true;
+        unsubs.forEach(u => u());
+    };
+
+}
+
+async function saveCoupon(id, data) {
+
+    const user = auth.currentUser;
+    const coupleId = await getMyCouple();
+
+    if (!user || !coupleId) throw new Error("COUPLE_NOT_FOUND");
+
+    const clean = {
+        title: String(data.title || "").trim().slice(0, 40),
+        emoji: String(data.emoji || "🎟️").slice(0, 16),
+        price: Math.round(Number(data.price) || 0),
+        active: data.active !== false
+    };
+
+    if (id) {
+        await updateDoc(doc(db, "coupons", id), { ...clean, updatedAt: Date.now() });
+        return id;
+    }
+
+    const ref = await addDoc(collection(db, "coupons"), {
+        ...clean,
+        coupleId,
+        authorId: user.uid,
+        createdAt: Date.now()
+    });
+
+    return ref.id;
+
+}
+
+async function deleteCoupon(id) {
+    await deleteDoc(doc(db, "coupons", id));
+}
+
+async function buyCoupon(couponId) {
+    const result = await httpsCallable(functions, "buyCoupon")({ couponId });
+    return result.data;
+}
+
+async function markCouponDone(useId) {
+
+    const user = auth.currentUser;
+
+    if (!user) return;
+
+    await updateDoc(doc(db, "couponUses", useId), {
+        status: "done",
+        doneAt: Date.now(),
+        doneBy: user.uid
+    });
+
+}
+
+async function setJarGoal(goal) {
+    const result = await httpsCallable(functions, "setJarGoal")(goal);
+    return result.data;
+}
+
+async function jarDeposit(amount) {
+    const result = await httpsCallable(functions, "jarDeposit")({ amount });
+    return result.data;
+}
+
 // ── Oyun odası (js/game.js) ─────────────────────────────────
 // online/{coupleId}_{uid} = { coupleId, authorId, on, at (sunucu), local }
 //   Uygulama ekrandayken ~25 sn'de bir yenilenir; arka plana alınınca on:false.
@@ -2933,6 +3044,13 @@ window.firebase = {
     listenReminders,
     listenFridge,
     listenNotebook,
+    listenLove,
+    saveCoupon,
+    deleteCoupon,
+    buyCoupon,
+    markCouponDone,
+    setJarGoal,
+    jarDeposit,
     setOnline,
     listenOnline,
     listenGames,

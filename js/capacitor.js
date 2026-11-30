@@ -273,6 +273,7 @@ function closeTopLayer() {
     if (isOpen("fridgeSheet")) { closeFridgeSheet(); return true; }
     if (isOpen("notebookSheet")) { closeNotebookSheet(); return true; }
     if (isOpen("brandSheet")) { closeBrandSheet(); return true; }
+    if (isOpen("loveSheet")) { closeLoveSheet(); return true; }
     if (document.getElementById("gameInvite")?.classList.contains("open")) {
         document.getElementById("gameInvite").classList.remove("open");
         return true;

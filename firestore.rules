@@ -237,6 +237,60 @@ service cloud.firestore {
       allow delete: if signedIn() && resource.data.authorId == me();
     }
 
+    // ── Aşk Puanı (js/love.js) ──────────────────────────────
+    // Puan, kavanoz ve kupon alımları sadece sunucudan yazılır
+    // (functions: awardPoints, buyCoupon, jarDeposit, setJarGoal).
+    match /points/{id} {
+      allow read: if signedIn() && inMyCouple(resource.data.coupleId);
+      allow write: if false;
+    }
+
+    match /pointEvents/{id} {
+      allow read, write: if false;
+    }
+
+    match /jars/{id} {
+      allow read: if signedIn() && inMyCouple(resource.data.coupleId);
+      allow write: if false;
+    }
+
+    // Kendi kuponlarını herkes kendisi yazar
+    function couponValid(d) {
+      return d.title is string && d.title.size() > 0 && d.title.size() <= 40
+        && d.get('emoji', '') is string && d.get('emoji', '').size() <= 16
+        && d.price is int && d.price >= 5 && d.price <= 10000
+        && d.get('active', true) is bool;
+    }
+
+    match /coupons/{id} {
+      allow read: if signedIn() && inMyCouple(resource.data.coupleId);
+
+      allow create: if signedIn()
+        && request.resource.data.authorId == me()
+        && inMyCouple(request.resource.data.coupleId)
+        && couponValid(request.resource.data);
+
+      allow update: if signedIn()
+        && resource.data.authorId == me()
+        && !changes().hasAny(['coupleId', 'authorId'])
+        && couponValid(request.resource.data);
+
+      allow delete: if signedIn() && resource.data.authorId == me();
+    }
+
+    // Alınan kuponlar: ikiniz de "yapıldı" diyebilirsiniz
+    match /couponUses/{id} {
+      allow read: if signedIn() && inMyCouple(resource.data.coupleId);
+
+      allow update: if signedIn()
+        && (resource.data.buyerId == me() || resource.data.giverId == me())
+        && changes().hasOnly(['status', 'doneAt', 'doneBy'])
+        && request.resource.data.status == 'done'
+        && request.resource.data.doneBy == me();
+
+      allow create, delete: if false;
+    }
+
     // ── Oyun odası (js/game.js) ─────────────────────────────
     // online/{coupleId}_{uid}: herkes sadece kendi durumunu yazar.
     match /online/{id} {

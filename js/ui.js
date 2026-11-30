@@ -55,7 +55,8 @@ const SHEETS = {
     reminderSheet:    { overlay: "reminderOverlay", close: () => closeReminderSheet() },
     fridgeSheet:      { overlay: "fridgeOverlay", close: () => closeFridgeSheet() },
     notebookSheet:    { overlay: "notebookOverlay", close: () => closeNotebookSheet() },
-    brandSheet:       { overlay: "brandOverlay", close: () => closeBrandSheet() }
+    brandSheet:       { overlay: "brandOverlay", close: () => closeBrandSheet() },
+    loveSheet:        { overlay: "loveOverlay", close: () => closeLoveSheet() }
 };
 
 function isSheetOpen(id) {
@@ -200,6 +201,7 @@ function initSheetDrags() {
     initSheetDrag("fridgeSheet");
     initSheetDrag("notebookSheet");
     initSheetDrag("brandSheet");
+    initSheetDrag("loveSheet");
 
     // Ayarlarda başlık alanı biraz daha yüksek
     const header = document.querySelector("#settingsPanel .settings-header");

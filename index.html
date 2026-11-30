@@ -25,7 +25,7 @@
     } catch (e) {}
   </script>
 
-  <link rel="stylesheet" href="css/style.css?v=77">
+  <link rel="stylesheet" href="css/style.css?v=78">
   
   <link
     rel="stylesheet"
@@ -1353,6 +1353,11 @@
   <div class="game-room" id="gameRoom"></div>
 </div>
 
+<!-- Aşk Puanı: kuponlar, kavanoz (js/love.js) -->
+<div class="page game-page" id="page-love">
+  <div class="game-room" id="loveRoom"></div>
+</div>
+
 <!-- Gelen oyun daveti (js/game.js) -->
 <div class="game-invite" id="gameInvite"></div>
 
@@ -1761,6 +1766,14 @@
 
 <!-- Hayal gerçekleşme tarihi seçici (js/dreams.js → openDreamDate) -->
 <input type="date" id="dreamDateInput" class="dream-date-input" aria-hidden="true" tabindex="-1" onchange="onDreamDateChosen()">
+
+<!-- Aşk Puanı: kupon / kavanoz hedefi (js/love.js) -->
+<div class="bny-overlay" id="loveOverlay" onclick="closeSheets()"></div>
+
+<div class="bny-panel rem-sheet love-sheet" id="loveSheet">
+  <div class="bny-handle"></div>
+  <div id="loveSheetBody"></div>
+</div>
 
 <!-- Uygulama adı ve ikonu (js/brand.js) -->
 <div class="bny-overlay" id="brandOverlay" onclick="closeSheets()"></div>
@@ -2183,7 +2196,7 @@
 </div>
 
     <script src="dailyMessages.js?v=2"></script>
-    <script type="module" src="js/firebase.js?v=34"></script>
+    <script type="module" src="js/firebase.js?v=35"></script>
     
     <script src="js/theme.js?v=8"></script>
     <script src="js/bny.js?v=4"></script>
@@ -2200,7 +2213,7 @@
 
 
 
-    <script src="js/ui.js?v=29"></script>
+    <script src="js/ui.js?v=30"></script>
 
     <script src="js/slider.js?v=5"></script>
 
@@ -2232,8 +2245,9 @@
     <script src="js/notebook.js?v=2"></script>
     <script src="js/game-prompts.js?v=3"></script>
     <script src="js/bumu-pairs.js?v=1"></script>
-    <script src="js/game.js?v=3"></script>
-    <script src="js/app.js?v=38"></script>
+    <script src="js/game.js?v=4"></script>
+    <script src="js/love.js?v=1"></script>
+    <script src="js/app.js?v=39"></script>
     <script src="js/brand.js?v=2"></script>
   
 </body>
