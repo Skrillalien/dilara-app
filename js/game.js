@@ -637,8 +637,8 @@ function gameCardHtml(kind) {
     const ratio = g => `${g.score}/${g.rounds}`;
 
     const blurb = kind === "bumu"
-        ? `İki seçenek, ${set.sec} saniye. Aynısını seçin!`
-        : `Aynı ipucu, ${set.sec} saniye. Aynı kelimeyi yazarsanız puan!`;
+        ? `İki seçenek, ${set.sec} saniye. Aynısını seçin! <b>+3 💗</b>`
+        : `Aynı ipucu, ${set.sec} saniye. Her eşleşme <b>+5 💗</b>`;
 
     return `
         <div class="game-card ${kind}">
@@ -693,6 +693,8 @@ function gameRoomHtml() {
         <div class="game-title"><small>OYUN ODASI</small><div>${gameEsc(gameMyName())} & ${gameEsc(name)}</div></div>
 
         ${gamePresenceHtml()}
+
+        ${typeof loveWalletHtml === "function" ? loveWalletHtml() : ""}
 
         ${partnerOn ? "" : `<div class="game-note top">Oyunlar ikiniz de uygulamadayken oynanır. Haber ver; ${gameEsc(name)} gelince ⚡ buradan başlarsınız.</div>`}
 

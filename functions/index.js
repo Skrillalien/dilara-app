@@ -1121,6 +1121,11 @@ exports.answerQuestion = onCall(async (request) => {
 
         if (result.revealed) {
 
+            // Aşk Puanı: ikiniz de cevapladınız
+            await Promise.all([uid, partnerId].map(m =>
+                awardPoints(coupleId, m, LOVE_POINTS.question, "❓ Günün sorusu", `question_${day}_${m}`)
+                    .catch(error => logger.warn("Puan verilemedi", { error: error.message }))));
+
             await sendPushToUser(partnerId, {
                 title: "💬 Cevaplarınız açıldı",
                 body: `${name} de günün sorusunu cevapladı. Gel bak ne yazmış!`,
@@ -1863,6 +1868,7 @@ const AUTHORED_COLLECTIONS = [
     "memories", "photos", "songs", "dreams", "events",
     "misses", "moodLogs", "nudges", "letters", "letterContents", "questionAnswers",
     "water", "reminders", "fridge", "notebook", "games", "online",
+    "points", "pointEvents", "coupons", "couponUses",
     // Eski slider fotoğraflarında authorId yok; onlar çift silinince gider
     "sliderImages"
 ];
@@ -1956,7 +1962,7 @@ exports.deleteAccount = onCall(async (request) => {
             // Çiftte kimse kalmadı: ortak alanın tamamını sil
             for (const name of [
                 ...AUTHORED_COLLECTIONS, "dailyQuestions",
-                "onThisDay", "togetherDays", "songPlays", "wrapped"
+                "onThisDay", "togetherDays", "songPlays", "wrapped", "jars"
             ]) {
                 const rest = await db.collection(name).where("coupleId", "==", coupleId).get();
                 await deleteQueryInBatches(rest.docs);
@@ -3309,6 +3315,9 @@ exports.onFridgeWritten = onDocumentWritten("fridge/{id}", async (event) => {
     // Notuna kalp bırakıldı → not sahibine
     if (after.heartAt && !before.heartAt) {
 
+        await awardPoints(after.coupleId, partnerId, LOVE_POINTS.fridgeHeart, "📌 Buzdolabına kalp",
+            `fridge_${event.params.id}_${after.at || ""}`).catch(() => {});
+
         await sendPushToUser(after.authorId, {
             title: `💜 ${await userName(partnerId)} notuna kalp bıraktı`,
             body: after.text || "",
@@ -3499,5 +3508,352 @@ exports.onGameCreated = onDocumentCreated("games/{id}", async (event) => {
         tag: "game",
         category: "love"
     });
+
+});
+
+
+
+// ═════════════════════════════════════════════════════════════
+// AŞK PUANI 💗 (js/love.js)
+//
+// Birlikte yapılan güzel şeylerden puan; puanla sevgilinin kuponları
+// alınır ya da ortak kavanoz doldurulur. Puanı sadece sunucu yazar.
+//
+//   points/{coupleId}_{uid}  { balance, total, day, dayEarned, recent[] }
+//   pointEvents/{key}        aynı olay için iki kez puan verilmesin
+//   coupons/{id}             sevgilinin verebileceği şeyler (fiyatlı)
+//   couponUses/{id}          alınan kuponlar: waiting → done
+//   jars/{coupleId}          ortak hedef: { title, emoji, target, amount, by{} }
+//
+// Kazanma: oyun eşleşmesi, oyun bitirme, günün sorusu, seri, buzdolabına
+// kalp, su hedefi, gerçekleşen hayal. Günde en fazla LOVE_DAILY_CAP.
+// Puan hiçbir şekilde eksiye düşmez, ceza yok.
+// ═════════════════════════════════════════════════════════════
+
+const LOVE_DAILY_CAP = 100;
+
+const LOVE_POINTS = {
+    aynikafaMatch: 5,
+    aynikafaDone: 10,
+    bumuMatch: 3,
+    bumuDone: 5,
+    question: 10,
+    streakDay: 5,
+    streakWeek: 25,
+    fridgeHeart: 2,
+    water: 3,
+    dream: 30
+};
+
+async function awardPoints(coupleId, uid, amount, reason, key) {
+
+    amount = Math.round(Number(amount) || 0);
+
+    if (!coupleId || !uid || amount <= 0) return 0;
+
+    const ref = db.doc(`points/${coupleId}_${uid}`);
+    const eventRef = db.doc(`pointEvents/${String(key).replace(/[^\w-]/g, "_").slice(0, 300)}`);
+    const today = istanbulDayKey(new Date());
+
+    return db.runTransaction(async tx => {
+
+        const [snap, event] = await Promise.all([tx.get(ref), tx.get(eventRef)]);
+
+        if (event.exists) return 0;
+
+        const cur = snap.exists ? snap.data() : {};
+        const dayEarned = cur.day === today ? (cur.dayEarned || 0) : 0;
+        const give = Math.max(0, Math.min(amount, LOVE_DAILY_CAP - dayEarned));
+
+        tx.set(eventRef, { coupleId, authorId: uid, amount: give, reason, at: Date.now() });
+
+        if (!give) return 0;
+
+        tx.set(ref, {
+            coupleId,
+            authorId: uid,
+            balance: (cur.balance || 0) + give,
+            total: (cur.total || 0) + give,
+            day: today,
+            dayEarned: dayEarned + give,
+            recent: [{ amount: give, reason, at: Date.now() }, ...(cur.recent || [])].slice(0, 20),
+            updatedAt: Date.now()
+        }, { merge: true });
+
+        return give;
+
+    });
+
+}
+
+// Oyun bitti → eşleşme başına + bitirme bonusu
+exports.onGameFinished = onDocumentUpdated("games/{id}", async (event) => {
+
+    const before = event.data?.before?.data() || {};
+    const after = event.data?.after?.data();
+
+    if (!after || before.status === after.status) return;
+    if (after.status !== "done" && after.status !== "abandoned") return;
+
+    const bumu = after.game === "bumu";
+    const score = Math.max(0, Math.min(Number(after.score) || 0, Number(after.rounds) || 0));
+    const perMatch = bumu ? LOVE_POINTS.bumuMatch : LOVE_POINTS.aynikafaMatch;
+    const bonus = after.status === "done" ? (bumu ? LOVE_POINTS.bumuDone : LOVE_POINTS.aynikafaDone) : 0;
+    const amount = score * perMatch + bonus;
+    const reason = bumu ? `⚡ Bu mu, O mu? · ${score}/${after.rounds}` : `🧠 Aynı Kafa · ${score}/${after.rounds}`;
+
+    await Promise.all([after.hostId, after.guestId].filter(Boolean).map(uid =>
+        awardPoints(after.coupleId, uid, amount, reason, `game_${event.params.id}_${uid}`)));
+
+});
+
+// Seri: her yeni gün +5, her 7 günde bir +25
+exports.onStreakCounted = onDocumentUpdated("couples/{id}", async (event) => {
+
+    const before = event.data?.before?.data()?.streak || {};
+    const after = event.data?.after?.data()?.streak || {};
+    const members = event.data?.after?.data()?.members || [];
+
+    if (!after.count || after.count <= (before.count || 0)) return;
+
+    const week = after.count % 7 === 0;
+    const amount = LOVE_POINTS.streakDay + (week ? LOVE_POINTS.streakWeek : 0);
+    const reason = week ? `🔥 ${after.count} günlük seri!` : `🔥 Seri · ${after.count}. gün`;
+
+    await Promise.all(members.map(uid =>
+        awardPoints(event.params.id, uid, amount, reason, `streak_${event.params.id}_${after.count}_${after.lastCountedDay || ""}_${uid}`)));
+
+});
+
+// Su hedefi tutturuldu
+exports.onWaterGoal = onDocumentWritten("water/{id}", async (event) => {
+
+    const before = event.data?.before?.data() || {};
+    const after = event.data?.after?.data();
+
+    if (!after || !after.goal) return;
+    if ((before.ml || 0) >= after.goal || (after.ml || 0) < after.goal) return;
+
+    await awardPoints(after.coupleId, after.authorId, LOVE_POINTS.water, "💧 Su hedefi", `water_${event.params.id}`);
+
+});
+
+// Hayal gerçekleşti → ikinize de
+exports.onDreamCompleted = onDocumentUpdated("dreams/{id}", async (event) => {
+
+    const before = event.data?.before?.data() || {};
+    const after = event.data?.after?.data();
+
+    if (!after?.completed || before.completed || !after.coupleId) return;
+
+    const couple = await db.doc(`couples/${after.coupleId}`).get();
+
+    await Promise.all((couple.get("members") || []).map(uid =>
+        awardPoints(after.coupleId, uid, LOVE_POINTS.dream, "✨ Gerçekleşen hayal", `dream_${event.params.id}_${uid}`)));
+
+});
+
+// Kupon al: puan düşer, sevgiline bildirim
+exports.buyCoupon = onCall(async (request) => {
+
+    const uid = request.auth?.uid;
+    const { coupleId } = await requireCouple(uid);
+    const couponId = String(request.data?.couponId || "");
+
+    if (!couponId) throw new HttpsError("invalid-argument", "Kupon yok.");
+
+    const couponRef = db.doc(`coupons/${couponId}`);
+    const pointsRef = db.doc(`points/${coupleId}_${uid}`);
+    const useRef = db.collection("couponUses").doc();
+
+    const coupon = await db.runTransaction(async tx => {
+
+        const [c, p] = await Promise.all([tx.get(couponRef), tx.get(pointsRef)]);
+
+        if (!c.exists || c.get("coupleId") !== coupleId || c.get("active") === false) {
+            throw new HttpsError("not-found", "Bu kupon artık yok.");
+        }
+
+        if (c.get("authorId") === uid) throw new HttpsError("failed-precondition", "Kendi kuponunu alamazsın.");
+
+        const price = Number(c.get("price")) || 0;
+        const balance = p.exists ? (p.get("balance") || 0) : 0;
+
+        if (price <= 0 || balance < price) throw new HttpsError("failed-precondition", "Puanın yetmiyor.");
+
+        tx.update(pointsRef, {
+            balance: balance - price,
+            recent: [{ amount: -price, reason: `🎟️ ${c.get("title")}`, at: Date.now() }, ...(p.get("recent") || [])].slice(0, 20),
+            updatedAt: Date.now()
+        });
+
+        tx.set(useRef, {
+            coupleId,
+            authorId: uid,
+            buyerId: uid,
+            giverId: c.get("authorId"),
+            couponId,
+            title: c.get("title"),
+            emoji: c.get("emoji") || "🎟️",
+            price,
+            status: "waiting",
+            createdAt: Date.now()
+        });
+
+        return c.data();
+
+    });
+
+    await sendPushToUser(coupon.authorId, {
+        title: `🎟️ ${await userName(uid)} “${coupon.title}” kuponunu kullandı`,
+        body: `Sözünü tutma zamanı ${coupon.emoji || "💜"}💜`,
+        data: { page: "love", type: "coupon" },
+        tag: `coupon-${useRef.id}`,
+        category: "love"
+    });
+
+    return { ok: true, id: useRef.id };
+
+});
+
+// Kupon yerine getirildi → alana haber
+exports.onCouponDone = onDocumentUpdated("couponUses/{id}", async (event) => {
+
+    const before = event.data?.before?.data() || {};
+    const after = event.data?.after?.data();
+
+    if (!after || before.status === "done" || after.status !== "done") return;
+
+    const by = after.doneBy || after.giverId;
+    const other = by === after.buyerId ? after.giverId : after.buyerId;
+
+    await sendPushToUser(other, {
+        title: `✓ “${after.title}” yapıldı ${after.emoji || "🎟️"}`,
+        body: `${await userName(by)} işaretledi 💜`,
+        data: { page: "love", type: "coupon" },
+        tag: `coupon-${event.params.id}`,
+        category: "love"
+    });
+
+});
+
+// Ortak kavanoz: hedef koy / değiştir
+exports.setJarGoal = onCall(async (request) => {
+
+    const uid = request.auth?.uid;
+    const { coupleId } = await requireCouple(uid);
+    const title = String(request.data?.title || "").trim().slice(0, 40);
+    const emoji = String(request.data?.emoji || "🫙").slice(0, 8);
+    const target = Math.round(Number(request.data?.target) || 0);
+
+    if (!title) throw new HttpsError("invalid-argument", "Bir hedef yaz.");
+    if (target < 100 || target > 100000) throw new HttpsError("invalid-argument", "Hedef 100 ile 100.000 arasında olmalı.");
+
+    const ref = db.doc(`jars/${coupleId}`);
+
+    await db.runTransaction(async tx => {
+
+        const cur = await tx.get(ref);
+        const data = cur.exists ? cur.data() : null;
+
+        // Dolmuş kavanoz geçmişe gider, yenisi sıfırdan başlar
+        const filled = data?.filledAt;
+        const history = filled
+            ? [{ title: data.title, emoji: data.emoji, target: data.target, filledAt: data.filledAt }, ...(data.history || [])].slice(0, 20)
+            : (data?.history || []);
+
+        tx.set(ref, {
+            coupleId,
+            title,
+            emoji,
+            target,
+            amount: filled ? 0 : (data?.amount || 0),
+            by: filled ? {} : (data?.by || {}),
+            filledAt: !filled && (data?.amount || 0) >= target ? Date.now() : null,
+            history,
+            updatedAt: Date.now(),
+            updatedBy: uid
+        });
+
+    });
+
+    return { ok: true };
+
+});
+
+// Ortak kavanoza puan at
+exports.jarDeposit = onCall(async (request) => {
+
+    const uid = request.auth?.uid;
+    const { coupleId, partnerId } = await requireCouple(uid);
+    const want = Math.round(Number(request.data?.amount) || 0);
+
+    if (want <= 0) throw new HttpsError("invalid-argument", "Geçersiz miktar.");
+
+    const jarRef = db.doc(`jars/${coupleId}`);
+    const pointsRef = db.doc(`points/${coupleId}_${uid}`);
+
+    const result = await db.runTransaction(async tx => {
+
+        const [jar, p] = await Promise.all([tx.get(jarRef), tx.get(pointsRef)]);
+
+        if (!jar.exists || !jar.get("target")) throw new HttpsError("failed-precondition", "Önce bir hedef koyun.");
+        if (jar.get("filledAt")) throw new HttpsError("failed-precondition", "Kavanoz zaten doldu 🎉");
+
+        const balance = p.exists ? (p.get("balance") || 0) : 0;
+        const room = jar.get("target") - (jar.get("amount") || 0);
+        const amount = Math.min(want, balance, room);
+
+        if (amount <= 0) throw new HttpsError("failed-precondition", "Puanın yetmiyor.");
+
+        const total = (jar.get("amount") || 0) + amount;
+        const filled = total >= jar.get("target");
+        const by = { ...(jar.get("by") || {}) };
+
+        by[uid] = (by[uid] || 0) + amount;
+
+        tx.update(pointsRef, {
+            balance: balance - amount,
+            recent: [{ amount: -amount, reason: `🫙 ${jar.get("title")}`, at: Date.now() }, ...(p.get("recent") || [])].slice(0, 20),
+            updatedAt: Date.now()
+        });
+
+        tx.update(jarRef, {
+            amount: total,
+            by,
+            filledAt: filled ? Date.now() : null,
+            updatedAt: Date.now(),
+            updatedBy: uid
+        });
+
+        return { amount, filled, title: jar.get("title"), emoji: jar.get("emoji") || "🫙" };
+
+    });
+
+    const name = await userName(uid);
+
+    if (result.filled) {
+
+        await Promise.all([uid, partnerId].filter(Boolean).map(m => sendPushToUser(m, {
+            title: `🎉 Kavanoz doldu! ${result.emoji}`,
+            body: `“${result.title}” hedefine ulaştınız 💜`,
+            data: { page: "love", type: "jar" },
+            tag: "jar",
+            category: "love"
+        })));
+
+    } else if (partnerId && result.amount >= 20) {
+
+        await sendPushToUser(partnerId, {
+            title: `🫙 ${name} kavanoza ${result.amount} 💗 attı`,
+            body: `“${result.title}” hedefine biraz daha yaklaştınız`,
+            data: { page: "love", type: "jar" },
+            tag: "jar",
+            category: "love"
+        });
+
+    }
+
+    return { ok: true, ...result };
 
 });

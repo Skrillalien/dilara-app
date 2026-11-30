@@ -11736,3 +11736,402 @@ body.is-scrolling *::after{
     font-style:normal;
     font-weight:600;
 }
+
+/* ─────────────────────────────────────────────────────────────
+   Aşk Puanı 💗 (js/love.js) · oyun odasıyla aynı "oda" görünümü
+   ───────────────────────────────────────────────────────────── */
+
+.love-wallet{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    width:100%;
+    margin:0 0 14px;
+    padding:11px 12px;
+    border:1px solid rgba(255,255,255,.16);
+    border-radius:18px;
+    background:linear-gradient(135deg, rgba(var(--accent2-rgb), .3), rgba(var(--accent-rgb), .22));
+    color:var(--g-text);
+    font-family:inherit;
+    text-align:left;
+    cursor:pointer;
+}
+
+.love-wallet-heart{ font-size:26px; }
+
+.love-wallet-text{ display:flex; flex-direction:column; min-width:0; }
+.love-wallet-text b{ font-size:22px; font-weight:800; line-height:1.1; }
+.love-wallet-text small{ color:var(--g-muted); font-size:11px; }
+.love-wallet-text em{ color:#4ade80; font-style:normal; font-weight:700; }
+
+.love-wallet-badge{
+    padding:4px 8px;
+    border-radius:999px;
+    background:#fcd34d;
+    color:#3a2a00;
+    font-size:10.5px;
+    font-weight:800;
+    white-space:nowrap;
+}
+
+.love-wallet-go{
+    margin-left:auto;
+    padding:6px 10px;
+    border-radius:999px;
+    background:rgba(255,255,255,.14);
+    font-size:11.5px;
+    white-space:nowrap;
+}
+
+.game-card p b{ color:#fff; }
+
+.love-head{
+    position:relative;
+    display:flex;
+    justify-content:center;
+}
+
+.love-back{
+    position:absolute;
+    top:10px;
+    left:0;
+    width:36px;
+    height:36px;
+    border:1px solid var(--g-line);
+    border-radius:12px;
+    background:rgba(255,255,255,.06);
+    color:var(--g-text);
+    font-size:20px;
+    cursor:pointer;
+}
+
+.love-sub{
+    margin:2px 0 14px;
+    color:var(--g-muted);
+    font-size:12px;
+    text-align:center;
+}
+
+.love-tabs{
+    display:flex;
+    gap:6px;
+    margin:6px 0 12px;
+}
+
+.love-tabs button{
+    flex:1;
+    min-width:0;
+    padding:9px 4px;
+    border:0;
+    border-radius:12px;
+    background:rgba(255,255,255,.07);
+    color:var(--g-text);
+    font-family:inherit;
+    font-size:12px;
+    cursor:pointer;
+}
+
+.love-tabs button.on{
+    background:#fff;
+    color:#2a1745;
+    font-weight:700;
+}
+
+.love-section{
+    margin:16px 2px 8px;
+    color:var(--g-muted);
+    font-size:11.5px;
+    font-weight:700;
+    letter-spacing:.06em;
+    text-transform:uppercase;
+}
+
+.love-hint{
+    margin:0 2px 10px;
+    color:var(--g-muted);
+    font-size:12px;
+    text-align:center;
+}
+
+.love-hint.left{ text-align:left; }
+
+.love-coupon,
+.love-ticket{
+    position:relative;
+    display:flex;
+    align-items:center;
+    gap:10px;
+    margin-bottom:8px;
+    padding:11px 12px;
+    border:1px dashed rgba(255,255,255,.24);
+    border-radius:16px;
+    background:rgba(255,255,255,.06);
+}
+
+/* Bilet kesikleri */
+.love-coupon::before,
+.love-coupon::after{
+    content:"";
+    position:absolute;
+    top:50%;
+    width:12px;
+    height:12px;
+    border-radius:50%;
+    background:#140c26;
+    transform:translateY(-50%);
+}
+
+.love-coupon::before{ left:-7px; }
+.love-coupon::after{ right:-7px; }
+
+.love-coupon.own{ cursor:pointer; }
+.love-coupon.used{ opacity:.55; }
+
+.love-coupon i,
+.love-ticket i{ flex:0 0 auto; font-size:22px; font-style:normal; }
+
+.love-coupon > div,
+.love-ticket > div{ display:flex; flex:1; flex-direction:column; min-width:0; }
+
+.love-coupon b,
+.love-ticket b{ font-size:13.5px; font-weight:600; }
+
+.love-coupon small,
+.love-ticket small{ margin-top:1px; color:var(--g-muted); font-size:11px; }
+
+.love-price{
+    flex:0 0 auto;
+    padding:7px 10px;
+    border:0;
+    border-radius:11px;
+    background:linear-gradient(135deg, var(--accent), var(--accent2));
+    color:var(--on-accent);
+    font-family:inherit;
+    font-size:12px;
+    font-weight:800;
+    white-space:nowrap;
+    cursor:pointer;
+}
+
+.love-price.no{
+    background:rgba(255,255,255,.1);
+    color:var(--g-muted);
+}
+
+.love-ticket{
+    border-style:solid;
+    border-color:rgba(252,211,77,.4);
+    background:linear-gradient(135deg, rgba(252,211,77,.12), rgba(var(--accent2-rgb), .1));
+}
+
+.love-ticket.todo{ border-color:rgba(252,211,77,.75); }
+
+.love-ticket button{
+    flex:0 0 auto;
+    padding:8px 10px;
+    border:0;
+    border-radius:11px;
+    background:#4ade80;
+    color:#0b2a17;
+    font-family:inherit;
+    font-size:12px;
+    font-weight:800;
+    cursor:pointer;
+}
+
+.love-empty{
+    padding:22px 14px;
+    border:1px dashed var(--g-line);
+    border-radius:18px;
+    color:var(--g-muted);
+    font-size:13px;
+    line-height:1.5;
+    text-align:center;
+}
+
+.love-ideas{ display:flex; flex-wrap:wrap; gap:6px; }
+
+.love-ideas button{
+    padding:6px 10px;
+    border:1px dashed rgba(255,255,255,.28);
+    border-radius:999px;
+    background:transparent;
+    color:var(--g-text);
+    font-family:inherit;
+    font-size:12px;
+    cursor:pointer;
+}
+
+/* Kavanoz */
+.love-jar-title{
+    margin:4px 0 6px;
+    font-family:'Playfair Display', Georgia, serif;
+    font-size:21px;
+    text-align:center;
+}
+
+.love-jar{
+    position:relative;
+    width:150px;
+    height:190px;
+    margin:12px auto 8px;
+    overflow:hidden;
+    border:3px solid rgba(255,255,255,.35);
+    border-top:0;
+    border-radius:18px 18px 42px 42px;
+}
+
+.love-jar::before{
+    content:"";
+    position:absolute;
+    top:0;
+    left:-3px;
+    right:-3px;
+    z-index:1;
+    height:12px;
+    border-radius:6px;
+    background:rgba(255,255,255,.35);
+}
+
+.love-jar.small{ width:80px; height:100px; margin-top:4px; }
+
+.love-jar .fill{
+    position:absolute;
+    left:0;
+    right:0;
+    bottom:0;
+    background:linear-gradient(180deg, rgba(var(--accent2-rgb), .8), rgba(var(--accent-rgb), .95));
+    transition:height .6s ease-out;
+}
+
+.love-jar .fill span{ position:absolute; font-size:14px; }
+.love-jar .fill span:nth-child(1){ left:20%; top:22%; }
+.love-jar .fill span:nth-child(2){ left:62%; top:45%; }
+.love-jar .fill span:nth-child(3){ left:36%; top:70%; }
+
+.love-jar > b{
+    position:absolute;
+    inset:0;
+    z-index:2;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:22px;
+    font-weight:800;
+    text-shadow:0 2px 8px rgba(0,0,0,.45);
+}
+
+.love-jar.filled > b{ font-size:48px; }
+
+.love-jar-by{
+    display:flex;
+    justify-content:center;
+    gap:14px;
+    margin-bottom:12px;
+    color:var(--g-muted);
+    font-size:12px;
+}
+
+.love-jar-amounts{ display:flex; gap:8px; margin-bottom:8px; }
+
+.love-jar-amounts button{
+    flex:1;
+    padding:12px 4px;
+    border:0;
+    border-radius:14px;
+    background:linear-gradient(135deg, var(--accent), var(--accent2));
+    color:var(--on-accent);
+    font-family:inherit;
+    font-size:14px;
+    font-weight:800;
+    cursor:pointer;
+}
+
+.love-jar-amounts button:disabled{ opacity:.4; }
+
+.love-jar-done{
+    margin:6px 0 4px;
+    color:#4ade80;
+    font-size:14px;
+    font-weight:700;
+    text-align:center;
+}
+
+.love-jar-empty{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:6px;
+    padding:10px 6px;
+    text-align:center;
+}
+
+.love-jar-empty b{ font-size:16px; }
+.love-jar-empty small{ color:var(--g-muted); font-size:12px; line-height:1.45; }
+
+/* Son hareketler / nasıl kazanılır */
+.love-recent div,
+.love-earn div{
+    display:flex;
+    justify-content:space-between;
+    gap:10px;
+    padding:8px 2px;
+    border-bottom:1px solid var(--g-line);
+    font-size:12.5px;
+}
+
+.love-recent span,
+.love-earn span{ min-width:0; color:var(--g-muted); }
+
+.love-recent b.plus{ color:#4ade80; }
+.love-recent b.minus{ color:#fda4af; }
+
+.love-earn{ margin-top:16px; }
+
+.love-earn summary{
+    padding:10px 2px;
+    color:var(--g-text);
+    font-size:13px;
+    font-weight:600;
+    cursor:pointer;
+}
+
+.love-earn b{ font-weight:600; text-align:right; }
+
+.love-earn p{
+    margin:10px 2px 0;
+    color:var(--g-muted);
+    font-size:12px;
+    line-height:1.45;
+}
+
+/* Panel */
+.love-emoji-row{
+    display:flex;
+    flex-wrap:wrap;
+    gap:6px;
+    margin:4px 0 12px;
+}
+
+.love-emoji-row button{
+    width:40px;
+    height:40px;
+    border:1px solid var(--border);
+    border-radius:12px;
+    background:transparent;
+    font-size:20px;
+    cursor:pointer;
+}
+
+.love-emoji-row button.on{
+    border-color:var(--accent);
+    background:rgba(var(--accent-rgb), .16);
+}
+
+.love-label{
+    margin:2px 2px 6px;
+    color:var(--muted);
+    font-size:12px;
+}
+
+.love-sheet .rem-chips{ flex-wrap:wrap; overflow:visible; }
