@@ -7842,10 +7842,12 @@ html.sheet-open .page{
 .theme-btn .swatch-kahve{ background:linear-gradient(135deg, #f6eadb, #c48a55 55%, #7b4b2a); }
 .theme-btn .swatch-kahvekoyu{ background:linear-gradient(135deg, #f3e2c6, #a8703f 50%, #24170f); }
 .theme-btn .swatch-fb{ background:linear-gradient(135deg, #ffcf1f 0 48%, #1a3a8f 52% 100%); }
-.theme-btn .swatch-kis{ background:radial-gradient(circle at 35% 35%, #fff 0 30%, transparent 31%), linear-gradient(135deg, #ffffff, #e8727a); }
+.theme-btn .swatch-kis,
+.season-swatch.swatch-kis{ background:radial-gradient(circle at 35% 35%, #fff 0 30%, transparent 31%), linear-gradient(135deg, #ffffff, #e8727a); }
 .theme-btn .swatch-gece{ background:radial-gradient(circle at 68% 30%, #f3d58a 0 12%, transparent 13%), radial-gradient(circle at 30% 65%, #fff 0 5%, transparent 6%), linear-gradient(160deg, #1b2c7a, #040820); }
 .theme-btn .swatch-gunbatimi{ background:linear-gradient(180deg, #3b1450, #a33f5a 55%, #ffb36b); }
-.theme-btn .swatch-sakura{ background:radial-gradient(circle at 60% 40%, #f2a3c1 0 22%, transparent 23%), linear-gradient(135deg, #ffffff, #f7c6d8); }
+.theme-btn .swatch-sakura,
+.season-swatch.swatch-sakura{ background:radial-gradient(circle at 60% 40%, #f2a3c1 0 22%, transparent 23%), linear-gradient(135deg, #ffffff, #f7c6d8); }
 .theme-btn .swatch-orman{ background:radial-gradient(circle at 65% 35%, #e3ff8a 0 9%, transparent 10%), radial-gradient(circle at 30% 70%, #e3ff8a 0 6%, transparent 7%), linear-gradient(160deg, #1d4a30, #06100c); }
 
 .swatch-all{
