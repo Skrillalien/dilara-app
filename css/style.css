@@ -2296,7 +2296,10 @@ margin-bottom:14px;
     font-size:30px;
     border-radius:16px;
     background:rgba(var(--accent2-rgb), 0.14);
-    animation:streak-flicker 2.4s ease-in-out infinite;
+    /* Sonsuz değil: göründüğünde birkaç kez titrer. Sonsuz animasyon
+       altındaki kartları (Özel Günler) ayrı katmanlara böldürüp
+       kaydırırken boş görünmelerine yol açıyordu. */
+    animation:streak-flicker 2.4s ease-in-out 3;
 }
 
 /* Seviye yükseldikçe ikon daha canlı parlar */
@@ -10320,11 +10323,12 @@ button.mood-day:active{ transform:scale(.94); }
 .photo-menu-btn,
 .memory-badge{ background:rgba(0, 0, 0, .5); }
 
-/* Kaydırırken animasyonlar bir an dursun. Tema parçacıkları (kar,
-   yaprak, ateş böceği) hariç: sadece transform/opacity, GPU'da akar. */
-body.is-scrolling :not(.theme-fx i),
-body.is-scrolling *::before,
-body.is-scrolling *::after{
+/* Kaydırırken ağır, sürekli animasyonlar bir an dursun. Önceden bütün
+   öğeler duruyordu: kaydırma başlarken bütün sayfanın stili yeniden
+   hesaplanıyor, katmanlar değişiyordu. Tema parçacıkları hiç durmaz. */
+body.is-scrolling :is(.water-wave, .streak-flame, .streak-rescue-emoji,
+    .streak-status.is-urgent, .event-card.today, .header-emoji, .title-mark,
+    .biz-heart, #missBtn){
     animation-play-state:paused !important;
 }
 
@@ -12294,4 +12298,18 @@ body.is-scrolling *::after{
         from{ top:-24px; translate:0 0; }
         to{ top:-24px; translate:0 calc(100vh + 48px); }
     }
+}
+
+/* Özel Günler kendi katmanında sabit dursun: üstündeki kartlar
+   değişince (seri kartı yer değiştirince vb.) yeniden çizilmeyi
+   beklemesin, kaydırırken boş görünmesin. */
+#eventsList{
+    transform:translateZ(0);
+}
+
+/* Önden geçen parçacıklar (~10'da 1, js/theme.js): sayfaların
+   üstünde, alt menü ve panellerin altında; dokunmayı engellemez */
+.theme-fx.front{
+    z-index:2;
+    background:none;
 }
