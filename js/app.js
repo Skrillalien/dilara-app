@@ -195,9 +195,14 @@ async function loadCoupleNames() {
             return;
         }
 
-        // Kendi profilimizi al
-        const myProfile =
-            await window.firebase.getUserProfile();
+        const partnerUidEarly =
+            members.length >= 2 ? members.find(uid => uid !== user.uid) : null;
+
+        // Kendi profilimiz ve partnerinki aynı anda (sırayla beklemek yerine)
+        const [myProfile, partnerProfileEarly] = await Promise.all([
+            window.firebase.getUserProfile(),
+            partnerUidEarly ? window.firebase.getUserProfileByUid(partnerUidEarly).catch(() => null) : null
+        ]);
 
         if (myProfile?.name) {
 
@@ -222,11 +227,10 @@ async function loadCoupleNames() {
 
         if (!partnerUid) return;
 
-        // Partnerin users dokümanını al
-        const partnerProfile =
-            await window.firebase.getUserProfileByUid(
-                partnerUid
-            );
+        // Partnerin users dokümanı (yukarıda birlikte okundu)
+        const partnerProfile = partnerUidEarly === partnerUid
+            ? partnerProfileEarly
+            : await window.firebase.getUserProfileByUid(partnerUid);
 
         if (partnerProfile?.name) {
 
@@ -335,13 +339,6 @@ function checkUserSelection() {
         localStorage.setItem("currentUser", user.uid);
 
         try {
-
-            const profile =
-                await window.firebase.getUserProfile();
-
-            if (profile) {
-
-            }
 
             const couple =
                 await window.firebase.getMyCoupleData();
@@ -479,15 +476,16 @@ function checkUserSelection() {
             loadSliderImagesList();
             const eventsLoad = initEvents();
 
-            // Ana sayfadaki her şey gelene kadar (en fazla 5 sn) açılış ekranı kalsın
+            // Ana sayfanın ana parçaları gelene kadar (en fazla 2,5 sn) açılış
+            // ekranı kalsın. Kapak fotoğrafı beklenmez; gelince yumuşakça belirir.
+            void sliderLoad;
             settleWithin([
                 streakLoad,
                 memoryLoad,
                 authorLoad,
-                sliderLoad,
                 eventsLoad,
                 inboxReadyPromise
-            ], 5000).then(() => hideSplash());
+            ], 2500).then(() => hideSplash());
 
             // Token kaydını sayfa verileri yüklendikten sonra yap
             setTimeout(() => window.appPush?.syncToken?.(), 4000);
