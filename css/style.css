@@ -10320,8 +10320,9 @@ button.mood-day:active{ transform:scale(.94); }
 .photo-menu-btn,
 .memory-badge{ background:rgba(0, 0, 0, .5); }
 
-/* Kaydırırken bütün animasyonlar bir an dursun */
-body.is-scrolling *,
+/* Kaydırırken animasyonlar bir an dursun. Tema parçacıkları (kar,
+   yaprak, ateş böceği) hariç: sadece transform/opacity, GPU'da akar. */
+body.is-scrolling :not(.theme-fx i),
 body.is-scrolling *::before,
 body.is-scrolling *::after{
     animation-play-state:paused !important;
@@ -12283,3 +12284,14 @@ body.is-scrolling *::after{
 [data-light] .love-jar > b{ color:#fff; }
 
 [data-light] .bm-opt.sel{ outline-color:rgba(var(--text-rgb), .75); }
+
+/* Düşen parçacıklar: "top" yerine translate ile düşsün (GPU'da akar,
+   kaydırırken de durmaz). Eski WebView'larda eski hâli kalır. */
+@supports (translate: 0 0){
+    .fx-flake,
+    .fx-petal{ will-change:translate, transform, opacity; }
+    @keyframes fxFall{
+        from{ top:-24px; translate:0 0; }
+        to{ top:-24px; translate:0 calc(100vh + 48px); }
+    }
+}

@@ -1,6 +1,7 @@
-import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
-
+// Firebase SDK uygulamanın içinde (js/vendor): açılışta internetten
+// indirilmez. Yeniden üretmek için js/vendor/README.md.
 import {
+    initializeApp,
     getFirestore,
     collection,
     addDoc,
@@ -22,28 +23,16 @@ import {
     deleteField,
     writeBatch,
     getCountFromServer,
-    increment
-} from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
-
-import {
+    increment,
     getStorage,
     ref as storageRef,
     uploadBytes,
-    getDownloadURL
-} from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js';
-
-import {
+    getDownloadURL,
     getFunctions,
-    httpsCallable
-} from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js';
-
-import {
+    httpsCallable,
     getMessaging,
     getToken,
-    isSupported as isMessagingSupported
-} from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging.js';
-
-import {
+    isSupported as isMessagingSupported,
     getAuth,
     createUserWithEmailAndPassword,
     signInWithEmailAndPassword,
@@ -53,8 +42,11 @@ import {
     sendEmailVerification,
     reload,
     EmailAuthProvider,
-    reauthenticateWithCredential
-} from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
+    reauthenticateWithCredential,
+    initializeFirestore,
+    persistentLocalCache,
+    persistentMultipleTabManager
+} from './vendor/firebase-10.12.0.js';
 
 const firebaseConfig = {
     apiKey: "AIzaSyDWzpBdbdb_db25-tSD27A0IEGW1MeUlJM",
@@ -67,7 +59,19 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 
-const db = getFirestore(app);
+// Yerel önbellek: açılışta ekrandaki veriler önce telefondan anında gelir,
+// sunucudan yenisi gelince güncellenir. Desteklenmezse (ör. gizli sekme)
+// eskisi gibi önbelleksiz çalışır.
+let db;
+
+try {
+    db = initializeFirestore(app, {
+        localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })
+    });
+} catch (error) {
+    console.warn("Firestore önbelleği açılamadı:", error);
+    db = getFirestore(app);
+}
 
 const auth = getAuth(app);
 
@@ -267,6 +271,8 @@ async function cancelMyCouple() {
         doc(db, "couples", coupleId)
     );
 
+    forgetMyCouple();
+
     // Kullanıcının coupleId bilgisini temizle
     await setDoc(
         userRef,
@@ -280,19 +286,45 @@ async function cancelMyCouple() {
 
 }
 
+// Çift kimliği: açılışta 20'den fazla özellik bunu ister. Her seferinde
+// users belgesini sunucudan okumak yerine bir kez okunur, hatırlanır.
+// (Boş sonuç hatırlanmaz: çift kurulunca/katılınca hemen görünür.
+// Çiftten ayrılınca / çıkış yapınca forgetMyCouple() ile unutulur.)
+let myCoupleCache = null;      // { uid, id }
+let myCoupleInflight = null;   // { uid, promise }
+
+function forgetMyCouple() {
+    myCoupleCache = null;
+    myCoupleInflight = null;
+}
+
 async function getMyCouple() {
 
     const user = auth.currentUser;
 
     if (!user) return null;
 
-    const userDoc = await getDoc(
-        doc(db, "users", user.uid)
-    );
+    if (myCoupleCache?.uid === user.uid) return myCoupleCache.id;
+    if (myCoupleInflight?.uid === user.uid) return myCoupleInflight.promise;
 
-    if (!userDoc.exists()) return null;
+    const promise = (async () => {
 
-    return userDoc.data().coupleId || null;
+        const userDoc = await getDoc(doc(db, "users", user.uid));
+        const id = userDoc.exists() ? userDoc.data().coupleId || null : null;
+
+        if (id && auth.currentUser?.uid === user.uid) myCoupleCache = { uid: user.uid, id };
+
+        return id;
+
+    })();
+
+    myCoupleInflight = { uid: user.uid, promise };
+
+    try {
+        return await promise;
+    } finally {
+        if (myCoupleInflight?.promise === promise) myCoupleInflight = null;
+    }
 
 }
 
@@ -356,17 +388,7 @@ async function getCoupleSummary() {
 
 async function getMyCoupleData() {
 
-    const user = auth.currentUser;
-
-    if (!user) return null;
-
-    const userDoc = await getDoc(
-        doc(db, "users", user.uid)
-    );
-
-    if (!userDoc.exists()) return null;
-
-    const coupleId = userDoc.data().coupleId;
+    const coupleId = await getMyCouple();
 
     if (!coupleId) return null;
 
@@ -541,6 +563,8 @@ async function loginUser(email, password) {
 
 async function logoutUser() {
 
+    forgetMyCouple();
+
     await signOut(auth);
 
 }
@@ -551,7 +575,10 @@ function getCurrentAuthUser() {
 
 function listenAuth(callback) {
 
-    return onAuthStateChanged(auth, callback);
+    return onAuthStateChanged(auth, user => {
+        if (!user || myCoupleCache?.uid !== user.uid) forgetMyCouple();
+        return callback(user);
+    });
 
 }
 
