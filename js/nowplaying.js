@@ -454,6 +454,7 @@ function startLastPlayed() {
     window.firebase.listenLastPlayed(item => {
         lastPlayed = item;
         renderLastPlayed();
+        if (typeof renderBizInfo === "function") renderBizInfo();
     });
 
 }

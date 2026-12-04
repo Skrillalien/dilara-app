@@ -83,6 +83,48 @@ function updateCounter() {
 
   document.getElementById('sinceDate').textContent =
     `${day} ${month} ${year}`;
+
+  renderCounterMilestone(diff);
+}
+
+// Bir sonraki dönüm noktası: 1000'e kadar her 100, sonra her 500 gün
+function nextDayMilestone(days) {
+  const step = days < 1000 ? 100 : 500;
+  return (Math.floor(days / step) + 1) * step;
+}
+
+function isDayMilestone(days) {
+  return days > 0 && (days < 1000 ? days % 100 === 0 : days % 500 === 0);
+}
+
+function renderCounterMilestone(days) {
+
+  const side = document.querySelector('.counter-side');
+  if (!side) return;
+
+  let el = document.getElementById('counterNext');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'counterNext';
+    el.className = 'counter-next';
+    side.appendChild(el);
+  }
+
+  const today = isDayMilestone(days);
+  document.querySelector('.counter-card')?.classList.toggle('milestone', today);
+
+  if (days < 0) {
+    el.textContent = '';
+    return;
+  }
+
+  if (today) {
+    el.innerHTML = `🎉 Bugün tam <b>${days}.</b> gününüz!`;
+    return;
+  }
+
+  const next = nextDayMilestone(days);
+  el.innerHTML = `✨ <b>${next}.</b> güne ${next - days} gün`;
 }
 
 function renderEvents() {
