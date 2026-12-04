@@ -1,10 +1,10 @@
 // ─────────────────────────────────────────────────────────────
 // Temalar
 //
-// • Klasik: Mor, Bordo, Gri, Pembe (açık), Kahve-Krem (açık / koyu)
+// • Klasik: Mor, Bordo, Gri, Pembe (açık), Kahve-Krem (açık)
 // • Takım: Sarı-Kırmızı, Siyah-Beyaz, Sarı-Lacivert
 // • Hareketli (👑 Premium): Kar Tanesi, Gece Mavisi, Gün Batımı,
-//   Sakura, Orman — arkada kar, yıldız, yaprak, ateş böceği…
+//   Sakura, Orman, Kahve-Altın — arkada kar, yıldız, yaprak, ateş böceği…
 // • Ayarlar'da seçili tema + 3 tane; "Tümü →" ile hepsi
 // • Hareketli efektler Ayarlar'dan kapatılabilir; telefonda
 //   "hareketi azalt" açıksa kendiliğinden durur
@@ -16,7 +16,6 @@ const THEMES = [
   { id: 'gri',       name: 'Gri',            group: 'Klasik', color: '#0a0a0a' },
   { id: 'pembe',     name: 'Pembe (açık)',   group: 'Klasik', color: '#fff4f7', light: true },
   { id: 'kahve',     name: 'Kahve-Krem (açık)', group: 'Klasik', color: '#f6efe6', light: true },
-  { id: 'kahvekoyu', name: 'Kahve-Krem (koyu)', group: 'Klasik', color: '#17100b' },
   { id: 'gs',        name: 'Sarı-Kırmızı',   group: 'Takım',  color: '#0a0500', premium: true },
   { id: 'bjk',       name: 'Siyah-Beyaz',    group: 'Takım',  color: '#050505', premium: true },
   { id: 'fb',        name: 'Sarı-Lacivert',  group: 'Takım',  color: '#0b1a3f', fx: 'plain', premium: true },
@@ -24,7 +23,8 @@ const THEMES = [
   { id: 'gece',      name: 'Gece Mavisi',    group: 'Hareketli', color: '#0b1748', fx: 'stars', premium: true },
   { id: 'gunbatimi', name: 'Gün Batımı',     group: 'Hareketli', color: '#2c1045', fx: 'sunset', premium: true },
   { id: 'sakura',    name: 'Sakura',         group: 'Hareketli', color: '#fff9fb', light: true, fx: 'petals', premium: true },
-  { id: 'orman',     name: 'Orman',          group: 'Hareketli', color: '#0c2218', fx: 'fireflies', premium: true }
+  { id: 'orman',     name: 'Orman',          group: 'Hareketli', color: '#0c2218', fx: 'fireflies', premium: true },
+  { id: 'kahvekoyu', name: 'Kahve-Altın',    group: 'Hareketli', color: '#17100b', fx: 'gold', premium: true }
 ];
 
 const THEME_BY_ID = Object.fromEntries(THEMES.map(t => [t.id, t]));
@@ -147,9 +147,18 @@ function renderThemeFx() {
     }
   }
 
+  if (theme.fx === 'gold') {
+    // Altın tozu: çoğu minik nokta, arada dört köşeli parıltı
+    for (let i = 0; i < 64; i++) {
+      const big = Math.random() < .16;
+      const size = big ? rnd(7, 12) : rnd(2.5, 5.5);
+      items.push(`<i class="fx-dust${big && size > 8 ? ' x' : ''}" style="left:${rnd(0, 100)}%;top:${rnd(0, 100)}%;width:${size.toFixed(1)}px;height:${size.toFixed(1)}px;animation-duration:${rnd(2, 6).toFixed(1)}s,${rnd(8, 16).toFixed(1)}s;animation-delay:-${rnd(0, 6).toFixed(1)}s,-${rnd(0, 16).toFixed(1)}s"></i>`);
+    }
+  }
+
   // Parçacıkların çoğu kartların arkasında; ~10'da 1'i önden geçsin
   // (yıldız, gün batımı gibi sabit arka planlar hep arkada kalır)
-  const moving = items.filter(html => /fx-(flake|petal|fly)/.test(html));
+  const moving = items.filter(html => /fx-(flake|petal|fly|dust)/.test(html));
   const frontCount = Math.round(moving.length / 10);
   const frontItems = moving.slice(0, frontCount);
 

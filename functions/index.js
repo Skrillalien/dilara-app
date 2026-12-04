@@ -3122,25 +3122,45 @@ const FREE_LIMITS = { photos: 36, songs: 36 };
 
 const memoryHasPhoto = m => !!(m && (m.imageUrl || m.thumbUrl || m.image));
 
+// Biz sayfasındaki Fotoğraflarımız kartı için galerinin son 3 küçük resmi
+const RECENT_PHOTOS = 3;
+
+const photoMs = d => {
+    const t = d.photoAt || d.completedAt || d.createdAt;
+    return t?.toMillis?.() || (typeof t === "number" ? t : 0);
+};
+
 async function recountUsage(coupleId) {
 
     if (!coupleId) return null;
 
     const [photos, songs, memories, dreams] = await Promise.all([
-        db.collection("photos").where("coupleId", "==", coupleId).count().get(),
+        db.collection("photos").where("coupleId", "==", coupleId)
+            .select("imageUrl", "thumbUrl", "createdAt").get(),
         db.collection("songs").where("coupleId", "==", coupleId).count().get(),
         db.collection("memories").where("coupleId", "==", coupleId)
-            .select("imageUrl", "thumbUrl", "image").get(),
+            .select("imageUrl", "thumbUrl", "image", "createdAt").get(),
         db.collection("dreams").where("coupleId", "==", coupleId)
-            .select("imageUrl", "thumbUrl").get()
+            .select("imageUrl", "thumbUrl", "completed", "photoAt", "completedAt", "createdAt").get()
     ]);
 
     const withPhoto = snap => snap.docs.filter(d => memoryHasPhoto(d.data())).length;
 
     const usage = {
-        photos: photos.data().count + withPhoto(memories) + withPhoto(dreams),
+        photos: photos.size + withPhoto(memories) + withPhoto(dreams),
         songs: songs.data().count
     };
+
+    // Galeriyle aynı: fotoğraflar, fotoğraflı anılar, gerçekleşen hayaller
+    const recentPhotos = [
+        ...photos.docs.map(d => d.data()),
+        ...memories.docs.map(d => d.data()),
+        ...dreams.docs.map(d => d.data()).filter(d => d.completed)
+    ]
+        .filter(d => d.thumbUrl || d.imageUrl)
+        .sort((a, b) => photoMs(b) - photoMs(a))
+        .slice(0, RECENT_PHOTOS)
+        .map(d => d.thumbUrl || d.imageUrl);
 
     const coupleRef = db.doc(`couples/${coupleId}`);
     const couple = await coupleRef.get();
@@ -3148,14 +3168,20 @@ async function recountUsage(coupleId) {
     if (!couple.exists) return usage;
 
     const old = couple.get("usage") || {};
+    const oldRecent = couple.get("recentPhotos");
+    const upd = {};
 
-    if (old.photos !== usage.photos || old.songs !== usage.songs) {
-        await coupleRef.update({ usage });
-    }
+    if (old.photos !== usage.photos || old.songs !== usage.songs) upd.usage = usage;
+    if (JSON.stringify(oldRecent) !== JSON.stringify(recentPhotos)) upd.recentPhotos = recentPhotos;
+
+    if (Object.keys(upd).length) await coupleRef.update(upd);
 
     return usage;
 
 }
+
+// Fotoğrafla ilgili bir şey değişti mi (eklendi, çıktı, değişti, hayal gerçekleşti)
+const photoKey = d => d ? `${d.thumbUrl || d.imageUrl || (d.image ? "b64" : "")}|${d.completed ? 1 : 0}` : "";
 
 function usageTrigger(onlyIfPhotoChanged) {
 
@@ -3164,8 +3190,8 @@ function usageTrigger(onlyIfPhotoChanged) {
         const before = event.data?.before?.data();
         const after = event.data?.after?.data();
 
-        // Anılarda sadece fotoğraf eklenip/çıkınca say
-        if (onlyIfPhotoChanged && memoryHasPhoto(before) === memoryHasPhoto(after)) return;
+        // Anı / hayalde sadece fotoğraf değişince say
+        if (onlyIfPhotoChanged && photoKey(before) === photoKey(after)) return;
 
         try {
             await recountUsage(after?.coupleId || before?.coupleId);

@@ -504,6 +504,54 @@ function unseenBadge(type) {
     return n ? { text: `${n} yeni` } : null;
 }
 
+// Kartın sağ üst köşesindeki küçük görsel (fotoğraflar, plak, mühür)
+function setBizDeco(target, html) {
+
+    const card = bizCard(target);
+
+    if (!card) return;
+
+    let deco = card.querySelector(".biz-card-deco");
+
+    if (!html) {
+        deco?.remove();
+        card.classList.remove("has-deco");
+        return;
+    }
+
+    if (!deco) {
+        deco = document.createElement("div");
+        deco.className = "biz-card-deco";
+        deco.setAttribute("aria-hidden", "true");
+        card.appendChild(deco);
+    }
+
+    if (deco.dataset.html !== html) {
+        deco.innerHTML = html;
+        deco.dataset.html = html;
+    }
+
+    card.classList.add("has-deco");
+
+}
+
+// Başlığın altındaki özet: 1300 gün · 24 anı · 5 fotoğraf · 31 şarkı
+function renderBizStats(parts) {
+
+    const box = document.getElementById("bizStats");
+
+    if (!box) return;
+
+    const html = parts
+        .filter(([n]) => typeof n === "number" && n > 0)
+        .map(([n, label]) => `<span><b>${n}</b> ${label}</span>`)
+        .join("");
+
+    box.innerHTML = html;
+    box.style.display = html ? "" : "none";
+
+}
+
 function renderBizInfo() {
 
     const s = guideSummary;
@@ -531,9 +579,29 @@ function renderBizInfo() {
             : (typeof galleryItems !== "undefined" && galleryItems.length ? galleryItems.length : num(s.photos));
     setBizInfo("our-photos", photos ? `${photos} fotoğraf` : photos === 0 ? "＋ İlk fotoğrafı ekle" : "", null, photos === 0);
 
-    // Şarkılar
+    // Son eklenen 3 fotoğraf (sunucu couples.recentPhotos'ta tutar)
+    const recent = typeof premiumCouple !== "undefined" && Array.isArray(premiumCouple?.recentPhotos)
+        ? premiumCouple.recentPhotos.filter(u => /^https:\/\//.test(u)).slice(0, 3)
+        : [];
+    setBizDeco("our-photos", recent.length
+        ? `<div class="biz-polaroids n${recent.length}">${recent.slice().reverse().map(u => `<img src="${escapeNow(u)}" alt="" loading="lazy" decoding="async">`).join("")}</div>`
+        : "");
+
+    // Şarkılar (+ son dinlenen)
     const songs = num(s.songs);
-    setBizInfo("our-songs", songs ? `${songs} şarkı` : songs === 0 ? "＋ İlk şarkıyı bırak" : "", unseenBadge("songs"), songs === 0);
+    const lp = typeof lastPlayed !== "undefined" && lastPlayed?.link ? lastPlayed : null;
+    let songInfo = songs ? `${songs} şarkı` : songs === 0 ? "＋ İlk şarkıyı bırak" : "";
+    if (songs && lp) {
+        const mine = lp.uid === window.firebase?.getCurrentAuthUser?.()?.uid;
+        const who = mine ? "Sen" : ((typeof coupleNames !== "undefined" && coupleNames.partner) || "Partnerin");
+        songInfo += `<span class="biz-np">🎧 ${escapeNow(who)} · ${escapeNow(lp.title || "Bir şarkı")}</span>`;
+    }
+    setBizInfo("our-songs", songInfo, unseenBadge("songs"), songs === 0);
+    const live = lp && typeof activeNowItems === "function"
+        && activeNowItems().some(i => i.uid === lp.uid && i.link === lp.link);
+    setBizDeco("our-songs", lp
+        ? `<div class="biz-vinyl${live ? " spin" : ""}">${lp.cover ? `<img src="${escapeNow(lp.cover)}" alt="">` : "<span>♪</span>"}</div>`
+        : "");
 
     // Takvim: en yakın gün
     const events = typeof EVENTS !== "undefined" ? EVENTS : [];
@@ -551,9 +619,12 @@ function renderBizInfo() {
     // Hayaller
     const dreams = num(s.dreams);
     const doneN = num(s.dreamsDone);
+    const dreamPct = dreams ? Math.round(100 * Math.min(doneN || 0, dreams) / dreams) : 0;
     setBizInfo("our-dreams",
-        dreams ? `${dreams} hayal` : dreams === 0 ? "＋ İlk hayalinizi ekleyin" : "",
-        doneN ? { text: `${doneN} gerçekleşti`, kind: "green" } : unseenBadge("dreams"),
+        dreams
+            ? `${dreams} hayal${doneN ? ` · ${doneN} gerçekleşti` : ""}<div class="biz-progress"><i style="width:${dreamPct}%"></i></div>`
+            : dreams === 0 ? "＋ İlk hayalinizi ekleyin" : "",
+        unseenBadge("dreams"),
         dreams === 0);
 
     // Yan Yana
@@ -577,10 +648,16 @@ function renderBizInfo() {
         const sealed = lettersAll.filter(l => l.status === "sealed").length;
         const opened = lettersAll.filter(l => l.status !== "sealed").length;
         const unseen = unseenBadge("letters");
+        setBizDeco("our-letters", sealed ? '<div class="biz-seal">♥</div>' : "");
         if (sealed) setBizInfo("our-letters", `${sealed} mühürlü mektup`, unseen);
         else if (opened) setBizInfo("our-letters", `${opened} açılmış mektup`, unseen);
         else setBizInfo("our-letters", "＋ İlk mektubu mühürle", null, true);
     }
+
+    const days = typeof START_DATE !== "undefined" && START_DATE instanceof Date && !isNaN(START_DATE)
+        ? Math.floor(((typeof today === "function" ? today() : new Date()) - START_DATE) / 86400000)
+        : null;
+    renderBizStats([[days, "gün"], [mem, "anı"], [photos, "fotoğraf"], [songs, "şarkı"]]);
 
 }
 

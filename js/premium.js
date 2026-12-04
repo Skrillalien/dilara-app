@@ -89,7 +89,7 @@ function startPremium() {
         // Premium bitince uygulama içi özel ad varsayılana döner (js/brand.js)
         if (typeof applyAppBrand === "function") applyAppBrand();
         // Eski çiftlerde kota sayısı henüz yok: sunucu bir kez saysın
-        if (couple && !couple.usage && !usageRefreshAsked) {
+        if (couple && (!couple.usage || !Array.isArray(couple.recentPhotos)) && !usageRefreshAsked) {
             usageRefreshAsked = true;
             window.firebase.refreshUsage?.().catch(() => {});
         }
