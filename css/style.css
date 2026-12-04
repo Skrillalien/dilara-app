@@ -12313,3 +12313,110 @@ body.is-scrolling :is(.water-wave, .streak-flame, .streak-rescue-emoji,
     z-index:2;
     background:none;
 }
+
+/* ─────────────────────────────────────────────────────────────
+   Şarkılarımız'ın üstü: "Son dinlenen" (js/nowplaying.js)
+   ───────────────────────────────────────────────────────────── */
+
+.last-played{
+    display:flex;
+    align-items:center;
+    gap:13px;
+    width:100%;
+    margin:0 0 12px;
+    padding:12px 14px;
+    border:1px solid rgba(var(--accent-rgb), .3);
+    border-radius:20px;
+    background:linear-gradient(135deg, rgba(var(--accent-rgb), .16), rgba(var(--accent2-rgb), .1)), var(--surface);
+    color:var(--text);
+    font-family:inherit;
+    text-align:left;
+    cursor:pointer;
+}
+
+.last-played:active{ transform:scale(.98); }
+
+.last-played-art{
+    position:relative;
+    flex:0 0 auto;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    width:56px;
+    height:56px;
+    overflow:hidden;
+    border-radius:14px;
+    background:rgba(var(--accent-rgb), .2);
+    font-size:24px;
+}
+
+.last-played-art img{
+    width:100%;
+    height:100%;
+    object-fit:cover;
+}
+
+/* Çalıyorsa plak gibi dönsün */
+.last-played-art.spin{
+    border-radius:50%;
+    box-shadow:0 0 0 3px rgba(var(--accent-rgb), .35);
+    animation:npSpin 6s linear infinite;
+}
+
+.last-played-art.spin::after{
+    content:"";
+    position:absolute;
+    width:12px;
+    height:12px;
+    border-radius:50%;
+    background:var(--surface);
+    box-shadow:0 0 0 2px rgba(0,0,0,.25);
+}
+
+.last-played-text{
+    display:flex;
+    flex:1;
+    flex-direction:column;
+    min-width:0;
+}
+
+.last-played-text small{
+    color:var(--accent);
+    font-size:10.5px;
+    font-weight:800;
+    letter-spacing:.1em;
+}
+
+.last-played-text b{
+    margin-top:2px;
+    overflow:hidden;
+    font-size:15.5px;
+    font-weight:700;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+}
+
+.last-played-text em{
+    margin-top:1px;
+    overflow:hidden;
+    color:var(--muted);
+    font-size:12px;
+    font-style:normal;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+}
+
+.last-played-play{
+    flex:0 0 auto;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    width:38px;
+    height:38px;
+    border-radius:50%;
+    background:linear-gradient(135deg, var(--accent), var(--accent2));
+    color:var(--on-accent);
+    font-size:14px;
+    padding-left:2px;
+    box-sizing:border-box;
+}

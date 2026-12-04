@@ -274,7 +274,20 @@ function openSongLink(id) {
 
     const song = currentSongs.find(s => s.id === id);
 
-    if (song?.link) window.open(song.link, "_blank");
+    if (!song?.link) return;
+
+    window.open(song.link, "_blank");
+
+    // Açtığın şarkı otomatik "şu an dinliyorum" olur (js/nowplaying.js)
+    if (typeof autoShareNowPlaying === "function") {
+        autoShareNowPlaying({
+            link: song.link,
+            platform: song.platform || detectSongPlatform(song.link),
+            title: song.title || "",
+            artist: song.artist || "",
+            cover: song.cover || null
+        });
+    }
 
 }
 

@@ -521,6 +521,13 @@ service cloud.firestore {
       allow delete: if signedIn() && uid == me();
     }
 
+    // Şarkılarımız'ın üstündeki "Son dinlenen": sadece sunucu yazar
+    // (functions → onNowPlaying). Belge kimliği coupleId; yokken de okunabilir.
+    match /lastPlayed/{id} {
+      allow read: if signedIn() && inMyCouple(id);
+      allow write: if false;
+    }
+
     // ── Partner pili ────────────────────────────────────────
     // Herkes sadece kendi pilini yazar; çiftteki iki kişi okur.
     match /battery/{uid} {
