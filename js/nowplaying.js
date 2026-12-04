@@ -1,9 +1,10 @@
 // ─────────────────────────────────────────────────────────────
 // Şu an dinliyorum
 //
-// • Kişi bir şarkı bağlantısını 5 dakikalığına paylaşır; ana
-//   sayfanın üstünde dönen plak + şarkı adı görünür, dokununca
-//   şarkı açılır. 5 dakika sonra kaybolur (sunucu da siler).
+// • Kişi bir şarkı bağlantısını paylaşır; ana sayfanın üstünde dönen
+//   plak + şarkı adı görünür, dokununca şarkı açılır. Spotify'da şarkı
+//   bitince, diğerlerinde 3 dakika sonra kaybolur (sunucu da siler).
+// • Şarkılarımız'da bir şarkıyı açmak da otomatik paylaşır
 // • Spotify / YouTube → Paylaş → Kalp Kalbe (Android) ya da
 //   Şarkılarımız → "Şu an dinliyorum" ile paylaşılır
 // • Aynı pencereden şarkı istenirse Şarkılarımız'a da eklenir
@@ -136,14 +137,14 @@ function openNowPlayingSheet(prefill = {}) {
         <div class="np-sheet" role="dialog" aria-label="Şu an dinliyorum">
             <div class="np-sheet-handle"></div>
             <div class="np-sheet-title">🎧 Şu an ne dinliyorsun?</div>
-            <div class="np-sheet-sub">Partnerinin ana sayfasında 5 dakika görünür, dokununca şarkı açılır.</div>
+            <div class="np-sheet-sub">Partnerinin ana sayfasında şarkı bitene kadar görünür (Spotify; diğerlerinde 3 dk), dokununca şarkı açılır.</div>
 
             <input id="nowLink" class="song-input np-input" type="text" inputmode="url"
                 placeholder="Spotify / YouTube linki" autocomplete="off">
 
             <div id="nowPreview" class="np-preview" style="display:none;"></div>
 
-            <button class="np-btn primary" id="nowShareBtn" type="button">🎧 Şu an dinliyorum · 5 dk</button>
+            <button class="np-btn primary" id="nowShareBtn" type="button">🎧 Şu an dinliyorum</button>
             <button class="np-btn" id="nowSaveBtn" type="button">➕ Şarkılarımıza ekle</button>
         </div>
     `;
@@ -392,16 +393,142 @@ function startNowPlaying() {
     window.firebase.listenNowPlaying(items => {
         nowItems = items;
         renderNowPlaying();
+        renderLastPlayed();
     });
 
-    // Süre dolunca kaybolsun, kalan dakika güncellensin
-    nowTicker = setInterval(renderNowPlaying, 15 * 1000);
+    startLastPlayed();
+
+    // Süre dolunca kaybolsun, kalan dakika / "x dk önce" güncellensin
+    nowTicker = setInterval(() => {
+        renderNowPlaying();
+        renderLastPlayed();
+    }, 15 * 1000);
 
     if (nowPendingShare) {
         const share = nowPendingShare;
         nowPendingShare = null;
         setTimeout(() => openNowPlayingSheet(share), 400);
     }
+
+}
+
+// ── Şarkılarımız'dan açınca otomatik paylaş ─────────────────
+
+async function autoShareNowPlaying(song) {
+
+    if (!song?.link || !window.firebase?.shareNowPlaying) return;
+
+    const me = window.firebase.getCurrentAuthUser?.()?.uid;
+
+    // Aynı şarkıyı zaten paylaşıyorsan tekrar bildirim gitmesin
+    if (activeNowItems().some(i => i.uid === me && i.link === song.link)) return;
+
+    try {
+
+        await window.firebase.shareNowPlaying(song);
+
+        if (window.couplePartnerUid) {
+            const partner = (typeof coupleNames !== "undefined" && coupleNames.partner) || "Partnerin";
+            showToast(`🎧 ${partner} şu an bunu dinlediğini görüyor`);
+        }
+
+    } catch (error) {
+
+        console.warn("Otomatik paylaşılamadı:", error);
+
+    }
+
+}
+
+// ── Şarkılarımız'ın üstü: "Son dinlenen" ────────────────────
+
+let lastPlayed = null;
+let lastPlayedStarted = false;
+
+function startLastPlayed() {
+
+    if (lastPlayedStarted || !window.firebase?.listenLastPlayed) return;
+
+    lastPlayedStarted = true;
+
+    window.firebase.listenLastPlayed(item => {
+        lastPlayed = item;
+        renderLastPlayed();
+    });
+
+}
+
+function lastPlayedWhen(ms) {
+
+    const min = Math.floor((Date.now() - ms) / 60000);
+
+    if (min < 1) return "az önce";
+    if (min < 60) return `${min} dk önce`;
+
+    const d = new Date(ms);
+    const today = new Date();
+    const days = Math.round((new Date(today.toDateString()) - new Date(d.toDateString())) / 86400000);
+    const time = d.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+
+    if (days === 0) return `bugün ${time}`;
+    if (days === 1) return `dün ${time}`;
+
+    return d.toLocaleDateString("tr-TR", { day: "numeric", month: "short" });
+
+}
+
+function renderLastPlayed() {
+
+    const box = document.getElementById("lastPlayedCard");
+
+    if (!box) return;
+
+    const item = lastPlayed;
+
+    if (!item?.link) {
+        box.innerHTML = "";
+        return;
+    }
+
+    const me = window.firebase?.getCurrentAuthUser?.()?.uid;
+    const mine = item.uid === me;
+    const name = mine ? "Sen" : ((typeof coupleNames !== "undefined" && coupleNames.partner) || "Partnerin");
+    const heart = typeof coupleHearts !== "undefined" ? (mine ? coupleHearts.me : coupleHearts.partner) || "💜" : "💜";
+    const live = activeNowItems().some(i => i.uid === item.uid && i.link === item.link);
+
+    const art = item.cover
+        ? `<img src="${escapeNow(item.cover)}" alt="">`
+        : `<span class="np-preview-note">♪</span>`;
+
+    box.innerHTML = `
+        <button type="button" class="last-played${live ? " live" : ""}" onclick="openLastPlayed()">
+            <span class="last-played-art${live ? " spin" : ""}">${art}</span>
+            <span class="last-played-text">
+                <small>${live ? "🎧 ŞU AN ÇALIYOR" : "SON DİNLENEN"}</small>
+                <b>${escapeNow(item.title || "Bir şarkı")}</b>
+                <em>${escapeNow([item.artist, `${heart} ${name} · ${live ? "şimdi" : lastPlayedWhen(item.at)}`].filter(Boolean).join(" · "))}</em>
+            </span>
+            <span class="last-played-play" aria-hidden="true">▶</span>
+        </button>
+    `;
+
+}
+
+function openLastPlayed() {
+
+    const item = lastPlayed;
+
+    if (!item?.link) return;
+
+    window.open(item.link, "_blank");
+
+    autoShareNowPlaying({
+        link: item.link,
+        platform: item.platform || (typeof detectSongPlatform === "function" ? detectSongPlatform(item.link) : null),
+        title: item.title || "",
+        artist: item.artist || "",
+        cover: item.cover || null
+    });
 
 }
 

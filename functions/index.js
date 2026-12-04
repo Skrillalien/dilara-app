@@ -1962,7 +1962,7 @@ exports.deleteAccount = onCall(async (request) => {
             // Çiftte kimse kalmadı: ortak alanın tamamını sil
             for (const name of [
                 ...AUTHORED_COLLECTIONS, "dailyQuestions",
-                "onThisDay", "togetherDays", "songPlays", "wrapped", "jars"
+                "onThisDay", "togetherDays", "songPlays", "wrapped", "jars", "lastPlayed"
             ]) {
                 const rest = await db.collection(name).where("coupleId", "==", coupleId).get();
                 await deleteQueryInBatches(rest.docs);
@@ -2031,9 +2031,12 @@ exports.deleteAccount = onCall(async (request) => {
 // ─────────────────────────────────────────────────────────────
 // Şu an dinliyorum
 //
-// nowPlaying/{uid}: kişi bir şarkıyı 5 dakikalığına paylaşır.
+// nowPlaying/{uid}: kişi bir şarkıyı paylaşır (Şarkılarımız'da bir şarkıyı
+// açınca da otomatik). Uygulama 3 dakika yazar; Spotify'da süre burada
+// şarkının gerçek uzunluğuna göre ayarlanır.
 // • Spotify bağlantılarında sanatçı adı istemcide alınamıyor;
 //   burada şarkı sayfasından eklenir
+// • lastPlayed/{coupleId}: Şarkılarımız'ın üstündeki "Son dinlenen"
 // • Partnere bildirim gider
 // • Süresi geçen kayıtlar 10 dakikada bir silinir
 // ─────────────────────────────────────────────────────────────
@@ -2101,6 +2104,49 @@ async function spotifyTrackMeta(link) {
 
 }
 
+// Spotify şarkı süresi (ms): gömülü oynatıcı sayfasındaki veriden.
+// Resmî API anahtarı gerektirmez; okunamazsa null (uygulamanın 3 dk'sı kalır).
+async function spotifyTrackDuration(link) {
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 6000);
+    const headers = { "User-Agent": "Mozilla/5.0 (compatible; KalpKalbe/1.0)" };
+
+    try {
+
+        let id = (String(link).match(/spotify\.com\/(?:intl-[a-z]+\/)?track\/([A-Za-z0-9]+)/) || [])[1];
+
+        // spotify.link/… gibi kısa bağlantılar: yönlendirmeyi takip et
+        if (!id) {
+            const res = await fetch(link, { signal: controller.signal, redirect: "follow", headers });
+            id = (String(res.url).match(/track\/([A-Za-z0-9]+)/) || [])[1];
+        }
+
+        if (!id) return null;
+
+        const res = await fetch(`https://open.spotify.com/embed/track/${id}`, { signal: controller.signal, headers });
+
+        if (!res.ok) return null;
+
+        const html = await res.text();
+        const ms = Number((html.match(/"duration"\s*:\s*(\d{4,8})/) || [])[1]);
+
+        // 30 sn – 20 dk arası makul
+        return ms >= 30000 && ms <= 20 * 60 * 1000 ? ms : null;
+
+    } catch (error) {
+
+        logger.warn("Spotify süresi alınamadı", { error: error.message });
+        return null;
+
+    } finally {
+
+        clearTimeout(timer);
+
+    }
+
+}
+
 exports.onNowPlaying = onDocumentWritten("nowPlaying/{uid}", async (event) => {
 
     const after = event.data?.after;
@@ -2119,9 +2165,12 @@ exports.onNowPlaying = onDocumentWritten("nowPlaying/{uid}", async (event) => {
 
     let { title, artist, cover } = data;
 
-    if (data.platform === "spotify" && (!artist || !title)) {
+    if (data.platform === "spotify") {
 
-        const meta = await spotifyTrackMeta(data.link);
+        const [meta, durationMs] = await Promise.all([
+            !artist || !title ? spotifyTrackMeta(data.link) : Promise.resolve({}),
+            spotifyTrackDuration(data.link)
+        ]);
 
         const update = {};
 
@@ -2129,11 +2178,30 @@ exports.onNowPlaying = onDocumentWritten("nowPlaying/{uid}", async (event) => {
         if (!artist && meta.artist) update.artist = artist = meta.artist.slice(0, 200);
         if (!cover && meta.cover) update.cover = cover = meta.cover.slice(0, 480);
 
+        // Şarkı bitene kadar görünsün (+10 sn pay)
+        if (durationMs) {
+            const start = data.sharedAt?.toMillis?.() || Date.now();
+            update.durationMs = durationMs;
+            update.expiresAt = admin.firestore.Timestamp.fromMillis(start + durationMs + 10000);
+        }
+
         if (Object.keys(update).length) {
             await after.ref.update(update).catch(() => {});
         }
 
     }
+
+    // Şarkılarımız'ın üstündeki "Son dinlenen"
+    await db.doc(`lastPlayed/${coupleId}`).set({
+        coupleId,
+        uid,
+        link: data.link || "",
+        platform: data.platform || null,
+        title: String(title || "").slice(0, 200),
+        artist: String(artist || "").slice(0, 200),
+        cover: cover ? String(cover).slice(0, 480) : null,
+        at: Date.now()
+    }).catch(error => logger.warn("Son dinlenen yazılamadı", { error: error.message }));
 
     // Yılımız için: hangi şarkı kaç kere paylaşıldı (sadece sayı ve şarkı adı)
     await countSongPlay(coupleId, uid, { link: data.link, title, artist, cover })

@@ -2868,10 +2868,10 @@ async function setNotifyPref(key, value) {
 }
 
 // ── Şu an dinliyorum (js/nowplaying.js) ─────────────────────
-// Tek belge: nowPlaying/{uid}. 5 dakika sonra görünmez olur,
-// sunucu da süresi geçenleri siler.
+// Tek belge: nowPlaying/{uid}. 3 dakika sonra görünmez olur; Spotify'da
+// sunucu süreyi şarkının uzunluğuna çeker. Süresi geçenleri sunucu siler.
 
-const NOW_PLAYING_MS = 5 * 60 * 1000;
+const NOW_PLAYING_MS = 3 * 60 * 1000;
 
 async function shareNowPlaying({ link, platform, title, artist, cover }) {
 
@@ -2933,6 +2933,29 @@ function listenNowPlaying(callback) {
     });
 
     return () => unsubscribe?.();
+
+}
+
+// Şarkılarımız'ın üstündeki "Son dinlenen" (sunucu yazar: lastPlayed/{coupleId})
+function listenLastPlayed(callback) {
+
+    let unsubscribe = null;
+    let stopped = false;
+
+    getMyCouple().then(coupleId => {
+
+        if (!coupleId || stopped) return;
+
+        unsubscribe = onSnapshot(doc(db, "lastPlayed", coupleId), snap => {
+            callback(snap.exists() ? snap.data() : null);
+        }, error => console.warn("Son dinlenen alınamadı:", error));
+
+    });
+
+    return () => {
+        stopped = true;
+        unsubscribe?.();
+    };
 
 }
 
@@ -3062,6 +3085,7 @@ window.firebase = {
     shareNowPlaying,
     stopNowPlaying,
     listenNowPlaying,
+    listenLastPlayed,
     saveMyBattery,
     deleteMyBattery,
     listenCoupleBattery,
