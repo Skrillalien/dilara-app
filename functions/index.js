@@ -3466,12 +3466,26 @@ async function giftNotebookReminders(couple, members) {
 //       misses     özledim kayıtları (sadece yıl sonu sayısı için tutuluyordu)
 //       songPlays  "şu an dinliyorum" yıllık sayaçları
 //       water      günlük su kayıtları
+//       wrapped    geçen yılların Yılımız önbelleği
+//   • Her gece ayrıca:
+//       onThisDay    "Bugün geçen yıl" kartı (sadece o gün okunuyor): 3 gün sonra
+//       pointEvents  Aşk Puanı'nın "bu olay puanlandı mı" kayıtları: 60 gün sonra
+//                    (hayal kayıtları hariç: geri alıp tekrar tamamlamak puan vermesin)
+//       games        reddedilen / süresi dolan / yarım kalan davetler: 1 gün sonra;
+//                    oynanmış oyunlar: 1 yıl sonra
+//       reminders    tek seferlik, çalmış ve 30 günden eski hatırlatmalar
+//                    (listede zaten sadece son 10'u görünüyor)
 //   Anılar, fotoğraflar, ruh hali takvimi, Yan Yana günleri, sorular,
 //   mektuplar, hayaller kalıcıdır (kullanıcı geçmişe dönüp bakıyor).
 // ═════════════════════════════════════════════════════════════
 
 const FRIDGE_TTL_MS = 24 * 60 * 60 * 1000;
 const NUDGE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const ONTHISDAY_KEEP_DAYS = 3;
+const POINT_EVENT_TTL_MS = 60 * DAY_MS;
+const GAME_JUNK_TTL_MS = DAY_MS;
+const GAME_TTL_MS = 365 * DAY_MS;
+const REMINDER_PAST_TTL_MS = 30 * DAY_MS;
 
 // Sorgu boşalana kadar 400'erli siler; silinen sayıyı döner
 async function deleteAllMatching(makeQuery, maxRounds = 50) {
@@ -3496,6 +3510,33 @@ async function deleteAllMatching(makeQuery, maxRounds = 50) {
 
 }
 
+// Sorgunun hepsini sayfa sayfa gezer, filtreye uyanları siler
+async function deleteMatchingFiltered(baseQuery, keep, maxPages = 50) {
+
+    let total = 0;
+    let last = null;
+
+    for (let page = 0; page < maxPages; page++) {
+
+        let q = baseQuery.limit(400);
+        if (last) q = q.startAfter(last);
+
+        const snap = await q.get();
+        if (snap.empty) break;
+
+        const hit = snap.docs.filter(keep);
+        await deleteQueryInBatches(hit);
+        total += hit.length;
+
+        last = snap.docs[snap.docs.length - 1];
+        if (snap.size < 400) break;
+
+    }
+
+    return total;
+
+}
+
 exports.cleanupFridge = onSchedule({ schedule: "every 15 minutes", maxInstances: 1 }, async () => {
 
     const cutoff = Date.now() - FRIDGE_TTL_MS;
@@ -3510,9 +3551,42 @@ exports.dailyCleanup = onSchedule({ schedule: "20 4 * * *", timeZone: OTD_TIMEZO
 
     const cutoff = admin.firestore.Timestamp.fromMillis(Date.now() - NUDGE_TTL_MS);
 
-    const n = await deleteAllMatching(() => db.collection("nudges").where("createdAt", "<", cutoff));
+    const now = Date.now();
+    const counts = {};
 
-    if (n) logger.info("Eski karşılıklar silindi", { count: n });
+    const run = async (name, fn) => {
+        try { counts[name] = await fn(); }
+        catch (err) { logger.error("Gece temizliği hatası", { name, error: err.message }); }
+    };
+
+    await run("nudges", () => deleteAllMatching(() => db.collection("nudges").where("createdAt", "<", cutoff)));
+
+    // Bugün geçen yıl: kart sadece kendi gününde okunuyor
+    const otdCutoff = istanbulDayKey(new Date(now - ONTHISDAY_KEEP_DAYS * DAY_MS));
+    await run("onThisDay", () => deleteAllMatching(() => db.collection("onThisDay").where("day", "<", otdCutoff)));
+
+    // Puan kayıtları: aynı olay 60 gün sonra tekrar gelemez (gün / oyun / su kaydı)
+    await run("pointEvents", () => deleteMatchingFiltered(
+        db.collection("pointEvents").where("at", "<", now - POINT_EVENT_TTL_MS),
+        d => !d.id.startsWith("dream_")
+    ));
+
+    // Oyunlar: oynanmayanlar 1 gün, oynananlar 1 yıl sonra
+    await run("gamesJunk", () => deleteMatchingFiltered(
+        db.collection("games").where("status", "in", ["invited", "declined", "expired", "cancelled", "playing"]),
+        d => (d.get("createdAt")?.toMillis?.() || 0) < now - GAME_JUNK_TTL_MS
+    ));
+    await run("gamesOld", () => deleteAllMatching(() => db.collection("games")
+        .where("createdAt", "<", admin.firestore.Timestamp.fromMillis(now - GAME_TTL_MS))));
+
+    // Tek seferlik, çalmış ve bir aydan eski hatırlatmalar
+    await run("reminders", () => deleteMatchingFiltered(
+        db.collection("reminders").where("dueAt", "==", null),
+        d => !d.get("nextAt") && (d.get("lastAt") || 0) > 0 && d.get("lastAt") < now - REMINDER_PAST_TTL_MS
+    ));
+
+    const total = Object.values(counts).reduce((a, b) => a + (b || 0), 0);
+    if (total) logger.info("Gece temizliği", counts);
 
 });
 
@@ -3529,7 +3603,9 @@ async function yearlyCleanup(year) {
             // İlk sürümlerden kalan, "day" alanı olmayan kayıtlar
             + await deleteAllMatching(() => db.collection("misses").where("createdAt", "<", yearStart), 200),
         songPlays: await deleteAllMatching(() => db.collection("songPlays").where("year", "<", year), 200),
-        water: await deleteAllMatching(() => db.collection("water").where("day", "<", firstDay), 200)
+        water: await deleteAllMatching(() => db.collection("water").where("day", "<", firstDay), 200),
+        // Geçen yılın Yılımız'ı artık açılmıyor
+        wrapped: await deleteAllMatching(() => db.collection("wrapped").where("year", "<", year), 20)
     };
 
     logger.info("Yıllık temizlik bitti", { year, ...counts });
