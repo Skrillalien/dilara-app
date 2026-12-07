@@ -12837,7 +12837,8 @@ body.is-scrolling :is(.water-wave, .streak-flame, .streak-rescue-emoji,
 .sc-wrap{
     position:fixed;
     inset:0;
-    z-index:3000;
+    /* Kapak listesinin (12500) üstünde, onay penceresi ve bildirimlerin altında */
+    z-index:13500;
     display:flex;
     align-items:flex-end;
     justify-content:center;
