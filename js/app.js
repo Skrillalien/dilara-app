@@ -5,19 +5,64 @@ let coupleNames = {
 
 // ─────────────────────────────────────────────────────────────
 // Kalpler: her kişinin kendi kalbi (users/{uid}.heart), iki telefonda
-// da aynı görünür. Seçmeyen için: çifti kuran 💙, sonradan katılan 💗.
+// da aynı görünür. Seçmeyen için: çifti kuran 💙, sonradan katılan 🩷.
 // ─────────────────────────────────────────────────────────────
-const HEART_CHOICES = ["💙", "💗", "💜", "💚", "🧡", "💛", "🤍", "🖤"];
+const HEART_CHOICES = ["❤️", "🩷", "🧡", "💛", "💚", "🩵", "💙", "💜", "🤎", "🖤", "🩶", "🤍"];
 
-let coupleHearts = { me: "💙", partner: "💗" };
+// Eskiden seçilebilen atan kalp 💗 → düz pembe 🩷
+const LEGACY_HEARTS = { "💗": "🩷", "❤": "❤️" };
+
+let coupleHearts = { me: "💙", partner: "🩷" };
 
 function defaultHeart(uid, members) {
-    return (members || [])[0] === uid ? "💙" : "💗";
+    return (members || [])[0] === uid ? "💙" : "🩷";
 }
 
 function validHeart(value) {
-    return HEART_CHOICES.includes(value) ? value : null;
+    const v = LEGACY_HEARTS[value] || value;
+    return HEART_CHOICES.includes(v) ? v : null;
 }
+
+// 🩷 🩵 🩶 yeni (2022) emojiler: telefon çizemiyorsa (kutucuk) sadece bu üç
+// karakter için küçük bir yazı tipi devreye girer (css/fonts/kk-hearts.woff2)
+function emojiDrawsInColor(ch) {
+
+    try {
+        const c = document.createElement("canvas");
+        c.width = c.height = 24;
+        const x = c.getContext("2d", { willReadFrequently: true });
+        x.textBaseline = "top";
+        x.font = "20px sans-serif";
+        x.fillText(ch, 0, 0);
+        const d = x.getImageData(0, 0, 24, 24).data;
+        for (let i = 0; i < d.length; i += 4) {
+            if (d[i + 3] > 40 && (Math.abs(d[i] - d[i + 1]) > 30 || Math.abs(d[i + 1] - d[i + 2]) > 30)) return true;
+        }
+        return false;
+    } catch {
+        return true;
+    }
+
+}
+
+(function ensureHeartFont() {
+
+    if (emojiDrawsInColor("🩷") && emojiDrawsInColor("🩵")) return;
+
+    const src = `url("css/fonts/kk-hearts.woff2") format("woff2")`;
+    const range = "U+1FA75-1FA77";
+
+    // Uygulamadaki her yazı ailesine sadece bu üç karakter için eklenir
+    const families = ["Inter", "Playfair Display", "Caveat"];
+    const style = document.createElement("style");
+    style.textContent = families
+        .map(f => `@font-face{font-family:"${f}";src:${src};unicode-range:${range};font-weight:100 900;font-display:block}`)
+        .join("");
+
+    document.head.appendChild(style);
+    document.documentElement.classList.add("kk-heart-font");
+
+})();
 
 // ─────────────────────────────────────────────────────────────
 // PREMIUM
@@ -251,7 +296,7 @@ async function loadCoupleNames() {
             const chosen = validHeart(own);
             if (chosen) return chosen;
             const base = defaultHeart(uid, members);
-            return validHeart(other) === base ? (base === "💙" ? "💗" : "💙") : base;
+            return validHeart(other) === base ? (base === "💙" ? "🩷" : "💙") : base;
         };
 
         coupleHearts.me = resolve(user.uid, myProfile?.heart, partnerProfile?.heart);

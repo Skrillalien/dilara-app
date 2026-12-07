@@ -122,7 +122,7 @@ service cloud.firestore {
         )
         && (
           !('heart' in changes())
-          || request.resource.data.heart in ['💙', '💗', '💜', '💚', '🧡', '💛', '🤍', '🖤']
+          || request.resource.data.heart in ['❤️', '🩷', '🧡', '💛', '💚', '🩵', '💙', '💜', '🤎', '🖤', '🩶', '🤍']
         );
 
       allow delete: if false;
