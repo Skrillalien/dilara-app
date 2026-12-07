@@ -3118,7 +3118,7 @@ exports.getWrapped = onCall({ timeoutSeconds: 120, memory: "512MiB" }, async (re
 // İstemcideki eşi: js/app.js → FREE_LIMITS, kurallarda: freeLimitOk()
 // ─────────────────────────────────────────────────────────────
 
-const FREE_LIMITS = { photos: 36, songs: 36 };
+const FREE_LIMITS = { photos: 36, songs: 50 };
 
 const memoryHasPhoto = m => !!(m && (m.imageUrl || m.thumbUrl || m.image));
 
@@ -3190,8 +3190,10 @@ function usageTrigger(onlyIfPhotoChanged) {
         const before = event.data?.before?.data();
         const after = event.data?.after?.data();
 
-        // Anı / hayalde sadece fotoğraf değişince say
+        // Anı / hayalde sadece fotoğraf değişince say. Düzenlemeler (favori,
+        // not, sıra…) sayıyı ve son fotoğrafları değiştirmez: hiç sayma.
         if (onlyIfPhotoChanged && photoKey(before) === photoKey(after)) return;
+        if (before && after && photoKey(before) === photoKey(after)) return;
 
         try {
             await recountUsage(after?.coupleId || before?.coupleId);

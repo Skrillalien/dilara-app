@@ -59,6 +59,12 @@ function showInViewer(item) {
     // İndir düğmesi için (download.js)
     if (typeof viewerItem !== "undefined") viewerItem = item;
 
+    // Favori düğmesi sadece galeriden açılınca (openImage tekrar açar)
+    if (typeof viewerFavItem !== "undefined") {
+        viewerFavItem = null;
+        renderViewerFav();
+    }
+
     const thumb = imageSrc(item, "thumb");
     const full = imageSrc(item, "full");
 

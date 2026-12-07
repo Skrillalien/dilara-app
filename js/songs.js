@@ -41,11 +41,109 @@ function loadSongs() {
  
         }
 
-        list.innerHTML = songs.map(renderSongCard).join("");
+        renderSongsList();
 
         backfillSpotifyCovers(songs);
 
     });
+
+}
+
+// ── Liste: filtreler (Tümü · Favoriler · kimin eklediği) ─────
+
+let songFilter = "all";
+const openSongNotes = new Set();
+
+// "Dilara'nın", "Berk'in"
+function songGenitive(name) {
+    return typeof gameNameWith === "function" ? gameNameWith(name, "gen") : `${name}'in`;
+}
+
+function songMatchesFilter(song, filter) {
+    if (filter === "fav") return !!song.favorite;
+    if (filter === "mine") return authorInfo(song).mine;
+    if (filter === "partner") return !authorInfo(song).mine;
+    return true;
+}
+
+// Fotoğraflarla ortak filtre satırı
+function renderFavChips(chips, active, onPick) {
+    return `<div class="fav-chips" role="tablist">${chips.map(c => `
+        <button type="button" role="tab" class="${c.id === active ? "on" : ""}" aria-selected="${c.id === active}"
+            onclick="${onPick}('${c.id}')">${c.label}${typeof c.count === "number" ? `<span class="cnt">${c.count}</span>` : ""}</button>`).join("")}
+    </div>`;
+}
+
+function renderSongsList() {
+
+    const list = document.getElementById("songsList");
+
+    if (!list || !currentSongs.length) return;
+
+    const count = f => currentSongs.filter(s => songMatchesFilter(s, f)).length;
+    const partner = coupleNames.partner || "Partnerin";
+    const me = coupleNames.me || "Sen";
+
+    const chips = [
+        { id: "all", label: "Tümü", count: currentSongs.length },
+        { id: "fav", label: "★ Favoriler", count: count("fav") },
+        { id: "partner", label: `${coupleHearts.partner} ${escapeSongHtml(songGenitive(partner))}`, count: count("partner") },
+        { id: "mine", label: `${coupleHearts.me} ${escapeSongHtml(songGenitive(me))}`, count: count("mine") }
+    ];
+
+    const shown = currentSongs.filter(s => songMatchesFilter(s, songFilter));
+
+    const empty = songFilter === "fav"
+        ? `<div class="fav-empty">Henüz favori şarkınız yok.<br>Bir şarkının yanındaki <b>☆</b> ile ekleyin.</div>`
+        : `<div class="fav-empty">Burada henüz şarkı yok.</div>`;
+
+    list.innerHTML = renderFavChips(chips, songFilter, "setSongFilter")
+        + (shown.length ? shown.map(renderSongCard).join("") : empty);
+
+}
+
+function setSongFilter(filter) {
+    songFilter = filter;
+    window.appHaptics?.light?.();
+    renderSongsList();
+}
+
+async function toggleSongFavorite(event, id) {
+
+    event.stopPropagation();
+
+    const song = currentSongs.find(s => s.id === id);
+    if (!song) return;
+
+    const value = !song.favorite;
+    song.favorite = value;
+    window.appHaptics?.light?.();
+    renderSongsList();
+
+    try {
+        await window.firebase.setFavorite("songs", id, value);
+        if (value) showToast("★ Favorilere eklendi");
+    } catch (error) {
+        console.error("Favori kaydedilemedi:", error);
+        song.favorite = !value;
+        renderSongsList();
+        showToast("Kaydedilemedi, tekrar dene.");
+    }
+
+}
+
+// Not tek satır görünür; 💬 satırına dokununca aşağı doğru açılır
+function toggleSongNote(event, id) {
+
+    event.stopPropagation();
+
+    const card = event.currentTarget.closest(".song-card");
+    const open = !openSongNotes.has(id);
+
+    if (open) openSongNotes.add(id); else openSongNotes.delete(id);
+
+    card?.classList.toggle("note-open", open);
+    card?.querySelector(".song-note-peek")?.setAttribute("aria-expanded", String(open));
 
 }
 
@@ -229,11 +327,12 @@ function renderSongCard(song) {
     const authorEmoji = author.emoji || coupleHearts.partner;
 
     const title = song.title || "İsimsiz şarkı";
+    const noteOpen = openSongNotes.has(song.id);
 
     const sub = [song.artist, dateStr].filter(Boolean).map(escapeSongHtml).join(" · ");
 
     return `
-        <div class="song-card" onclick="openSongLink('${song.id}')">
+        <div class="song-card${noteOpen ? " note-open" : ""}" onclick="openSongLink('${song.id}')">
 
             <div class="song-row">
 
@@ -242,10 +341,22 @@ function renderSongCard(song) {
                 <div class="song-body">
                     <div class="song-title">${escapeSongHtml(title)}</div>
                     <div class="song-sub">${sub}</div>
+                    ${cleanNote
+                        ? `<button type="button" class="song-note-peek" aria-expanded="${noteOpen}" onclick="toggleSongNote(event, '${song.id}')">
+                               <span class="song-note-icon" aria-hidden="true">💬</span><span class="song-note-line">${escapeSongHtml(cleanNote.replace(/\s+/g, " "))}</span>
+                           </button>`
+                        : ""
+                    }
                 </div>
 
                 <div class="song-side">
                     <span class="song-author-dot" title="${escapeSongHtml(authorName)}">${authorEmoji}</span>
+                    <button
+                        class="song-fav-btn${song.favorite ? " on" : ""}"
+                        type="button"
+                        aria-label="${song.favorite ? "Favorilerden çıkar" : "Favorilere ekle"}"
+                        aria-pressed="${!!song.favorite}"
+                        onclick="toggleSongFavorite(event, '${song.id}')">${song.favorite ? "★" : "☆"}</button>
                     <button
                         class="song-menu-btn"
                         aria-label="Şarkı menüsü"
@@ -261,7 +372,7 @@ function renderSongCard(song) {
             </div>
 
             ${cleanNote
-                ? `<div class="song-note">${formatMemoryText(cleanNote)}</div>`
+                ? `<div class="song-note-wrap"><div class="song-note" onclick="toggleSongNote(event, '${song.id}')">${formatMemoryText(cleanNote)}</div></div>`
                 : ""
             }
 

@@ -27,7 +27,7 @@ async function initSlider() {
 
         wrapper.innerHTML += `
             <div class="swiper-slide">
-                <img src="${imageSrc(photo, 'full')}">
+                <img src="${imageSrc(photo, 'full')}" style="${sliderCropStyle(photo.crop)}">
             </div>
         `;
 
@@ -66,13 +66,23 @@ async function previewSliderPhoto(event) {
 
     if (!file) return;
 
+    // Önce hangi kısmının görüneceğini ayarla (vazgeçerse yüklenmez)
+    const localUrl = URL.createObjectURL(file);
+    const crop = await openSliderCropper(localUrl, null, { isNew: true });
+    URL.revokeObjectURL(localUrl);
+
+    if (!crop) {
+        input.value = "";
+        return;
+    }
+
     showToast("🎞️ Fotoğraf yükleniyor…");
 
     try {
 
         const prepared = await prepareImage(file);
 
-        await window.firebase.addSliderImage(prepared);
+        await window.firebase.addSliderImage(prepared, crop);
 
         showToast("🎞️ Kapak fotoğrafı eklendi");
 
@@ -168,7 +178,7 @@ function openSliderManager() {
             <div class="sm-head">
                 <div>
                     <div class="sm-title">Kapak Fotoğrafları</div>
-                    <div class="sm-sub">Ana sayfada bu sırayla döner. Okla yerini değiştir.</div>
+                    <div class="sm-sub">Ana sayfada bu sırayla döner. Okla yerini değiştir, “Ayarla” ile görünen kısmını seç.</div>
                 </div>
                 <button class="sm-close" type="button" aria-label="Kapat" onclick="closeSliderManager()">✕</button>
             </div>
@@ -221,7 +231,7 @@ function renderSliderManager() {
     list.innerHTML = sliderPhotos.map((photo, i) => `
         <div class="sm-row" data-id="${photo.id}">
             <span class="sm-no">${i + 1}</span>
-            <img src="${imageSrc(photo, 'thumb')}" loading="lazy" alt="">
+            <img src="${imageSrc(photo, 'thumb')}" loading="lazy" alt="" style="${sliderCropStyle(photo.crop, true)}">
             <div class="sm-move">
                 <button type="button" aria-label="Yukarı taşı" ${i === 0 ? "disabled" : ""} onclick="moveSliderImage('${photo.id}', -1)">
                     <svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg>
@@ -230,6 +240,7 @@ function renderSliderManager() {
                     <svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
                 </button>
             </div>
+            <button class="sm-crop" type="button" onclick="adjustSliderImage('${photo.id}')">Ayarla</button>
             <button class="sm-del" type="button" aria-label="Sil" onclick="deleteSliderImage('${photo.id}')">🗑️</button>
         </div>
     `).join("");
@@ -303,5 +314,229 @@ async function deleteSliderImage(id){
     showToast("🗑️ Kapak fotoğrafı silindi");
 
     initSlider();
+
+}
+
+// ── Kapak fotoğrafını ayarla ─────────────────────────────────
+// Fotoğraf kesilmez; görünen kısım { x, y, zoom } olarak saklanır.
+// Fotoğrafın x%/y% noktası çerçevenin x%/y% noktasına oturur, zoom o
+// noktanın etrafında büyütür. Aynı kural ana sayfadaki kapakta da
+// CSS ile uygulanır, yani ayarlarken gördüğün = ana sayfada göreceğin.
+
+const SLIDER_CROP_DEFAULT = { x: 50, y: 20, zoom: 1 };
+
+function sliderCropStyle(crop, positionOnly = false) {
+
+    const c = { ...SLIDER_CROP_DEFAULT, ...(crop || {}) };
+    const pos = `${c.x}% ${c.y}%`;
+
+    if (positionOnly || c.zoom <= 1) return `object-position:${pos};`;
+
+    return `object-position:${pos};transform:scale(${c.zoom});transform-origin:${pos};`;
+
+}
+
+let sliderCropState = null;
+
+function openSliderCropper(src, crop, { isNew = false } = {}) {
+
+    closeSliderCropper(null);
+
+    return new Promise(resolve => {
+
+        const header = document.querySelector("#page-home .header");
+        const headerW = header?.offsetWidth || window.innerWidth;
+        const headerH = header?.offsetHeight || 220;
+
+        const frameW = Math.min(window.innerWidth - 32, 480);
+        const frameH = Math.round(frameW * headerH / headerW);
+
+        const names = document.getElementById("coupleNameDisplay")?.textContent?.trim() || "";
+
+        const wrap = document.createElement("div");
+        wrap.id = "sliderCropper";
+        wrap.className = "sc-wrap";
+        wrap.innerHTML = `
+            <div class="sc-sheet" role="dialog" aria-label="Kapağı ayarla">
+                <div class="sc-title">Kapağı ayarla</div>
+                <div class="sc-sub">Sürükleyerek kaydır, iki parmakla ya da çubukla yakınlaştır.</div>
+                <div class="sc-frame" style="width:${frameW}px;height:${frameH}px">
+                    <img alt="" draggable="false">
+                    <div class="sc-fade"></div>
+                    ${names ? `<div class="sc-names">${names.replace(/</g, "&lt;")}</div>` : ""}
+                    <div class="sc-grid"></div>
+                    <div class="sc-hint">✋ Sürükle</div>
+                </div>
+                <div class="sc-zoom">
+                    <span aria-hidden="true">−</span>
+                    <input type="range" min="100" max="300" step="1" aria-label="Yakınlaştır">
+                    <span aria-hidden="true">＋</span>
+                </div>
+                <div class="sc-btns">
+                    <button type="button" class="sc-reset">Sıfırla</button>
+                    <button type="button" class="sc-save">${isNew ? "Ekle" : "Kaydet"}</button>
+                </div>
+                <button type="button" class="sc-cancel">Vazgeç</button>
+            </div>
+        `;
+
+        document.body.appendChild(wrap);
+
+        const img = wrap.querySelector("img");
+        const range = wrap.querySelector("input");
+
+        sliderCropState = {
+            wrap, img, range, resolve, frameW, frameH,
+            crop: { ...SLIDER_CROP_DEFAULT, ...(crop || {}) },
+            iw: 0, ih: 0
+        };
+
+        img.onload = () => {
+            sliderCropState.iw = img.naturalWidth;
+            sliderCropState.ih = img.naturalHeight;
+            applySliderCrop();
+        };
+        img.src = src;
+
+        range.value = Math.round(sliderCropState.crop.zoom * 100);
+        range.oninput = () => {
+            sliderCropState.crop.zoom = range.value / 100;
+            applySliderCrop();
+        };
+
+        wrap.querySelector(".sc-reset").onclick = () => {
+            sliderCropState.crop = { ...SLIDER_CROP_DEFAULT };
+            range.value = 100;
+            applySliderCrop();
+            window.appHaptics?.light?.();
+        };
+        wrap.querySelector(".sc-save").onclick = () => closeSliderCropper({ ...sliderCropState.crop });
+        wrap.querySelector(".sc-cancel").onclick = () => closeSliderCropper(null);
+        wrap.addEventListener("click", e => { if (e.target === wrap) closeSliderCropper(null); });
+
+        bindSliderCropGestures(wrap.querySelector(".sc-frame"));
+
+        applySliderCrop();
+        requestAnimationFrame(() => wrap.classList.add("show"));
+
+    });
+
+}
+
+function applySliderCrop() {
+
+    const st = sliderCropState;
+    if (!st) return;
+
+    st.img.setAttribute("style", sliderCropStyle(st.crop));
+
+}
+
+// Çerçevede fotoğrafın ne kadar taştığı (sürükleme hızını buna göre ayarlarız)
+function sliderCropOverflow() {
+
+    const st = sliderCropState;
+
+    if (!st?.iw || !st?.ih) return { ox: 0, oy: 0 };
+
+    const scale = Math.max(st.frameW / st.iw, st.frameH / st.ih) * st.crop.zoom;
+
+    return {
+        ox: st.iw * scale - st.frameW,
+        oy: st.ih * scale - st.frameH
+    };
+
+}
+
+function bindSliderCropGestures(frame) {
+
+    const pointers = new Map();
+    let pinch = null;
+
+    const hideHint = () => frame.querySelector(".sc-hint")?.remove();
+
+    frame.addEventListener("pointerdown", e => {
+        frame.setPointerCapture?.(e.pointerId);
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        hideHint();
+        if (pointers.size === 2) {
+            const [a, b] = [...pointers.values()];
+            pinch = { dist: Math.hypot(a.x - b.x, a.y - b.y), zoom: sliderCropState.crop.zoom };
+        }
+    });
+
+    frame.addEventListener("pointermove", e => {
+
+        const prev = pointers.get(e.pointerId);
+        if (!prev || !sliderCropState) return;
+
+        const cur = { x: e.clientX, y: e.clientY };
+        pointers.set(e.pointerId, cur);
+
+        const c = sliderCropState.crop;
+
+        if (pointers.size >= 2 && pinch) {
+            const [a, b] = [...pointers.values()];
+            const dist = Math.hypot(a.x - b.x, a.y - b.y);
+            c.zoom = Math.min(3, Math.max(1, pinch.zoom * dist / (pinch.dist || 1)));
+            sliderCropState.range.value = Math.round(c.zoom * 100);
+            applySliderCrop();
+            return;
+        }
+
+        // Fotoğraf parmakla birlikte gitsin: kaydırma, taşan kısma oranla
+        const { ox, oy } = sliderCropOverflow();
+        if (ox > 0.5) c.x = Math.min(100, Math.max(0, c.x - (cur.x - prev.x) / ox * 100));
+        if (oy > 0.5) c.y = Math.min(100, Math.max(0, c.y - (cur.y - prev.y) / oy * 100));
+
+        applySliderCrop();
+
+    });
+
+    const end = e => {
+        pointers.delete(e.pointerId);
+        if (pointers.size < 2) pinch = null;
+    };
+
+    frame.addEventListener("pointerup", end);
+    frame.addEventListener("pointercancel", end);
+
+}
+
+function closeSliderCropper(result) {
+
+    const st = sliderCropState;
+
+    if (!st) return false;
+
+    sliderCropState = null;
+
+    st.wrap.classList.remove("show");
+    setTimeout(() => st.wrap.remove(), 240);
+
+    st.resolve(result);
+
+    return true;
+
+}
+
+async function adjustSliderImage(id) {
+
+    const photo = sliderPhotos.find(p => p.id === id);
+    if (!photo) return;
+
+    const crop = await openSliderCropper(imageSrc(photo, "full"), photo.crop);
+    if (!crop) return;
+
+    try {
+        await window.firebase.updateSliderCrop(id, crop);
+        photo.crop = crop;
+        renderSliderManager();
+        initSlider();
+        showToast("🖼️ Kapak ayarlandı");
+    } catch (error) {
+        console.error("Kapak ayarı kaydedilemedi:", error);
+        showToast("Kaydedilemedi, tekrar dene.");
+    }
 
 }

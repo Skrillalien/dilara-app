@@ -693,6 +693,20 @@ async function addSong(link, title, artist, note, platform = null, cover = null)
     });
 }
 
+// Ortak favori (★): şarkı, fotoğraf, fotoğraflı anı, gerçekleşen hayal
+const FAVORITE_KINDS = ["songs", "photos", "memories", "dreams"];
+
+async function setFavorite(kind, id, value) {
+
+    if (!FAVORITE_KINDS.includes(kind) || !id) throw new Error("BAD_FAVORITE");
+
+    await updateDoc(doc(db, kind, id), {
+        favorite: !!value,
+        favoriteAt: value ? Date.now() : null
+    });
+
+}
+
 async function updateSong(id, data) {
 
     await updateDoc(doc(db, "songs", id), data);
@@ -1078,7 +1092,28 @@ async function deletePhoto(photoId){
 
 }
 
-async function addSliderImage(image) {
+// crop: { x, y, zoom } — x/y görünen merkez (%), zoom 1–3 (js/slider.js)
+function cleanSliderCrop(crop) {
+
+    if (!crop) return null;
+
+    const clamp = (v, lo, hi, d) => Number.isFinite(+v) ? Math.min(hi, Math.max(lo, +v)) : d;
+
+    return {
+        x: Math.round(clamp(crop.x, 0, 100, 50) * 10) / 10,
+        y: Math.round(clamp(crop.y, 0, 100, 50) * 10) / 10,
+        zoom: Math.round(clamp(crop.zoom, 1, 3, 1) * 100) / 100
+    };
+
+}
+
+async function updateSliderCrop(id, crop) {
+
+    await updateDoc(doc(db, "sliderImages", id), { crop: cleanSliderCrop(crop) });
+
+}
+
+async function addSliderImage(image, crop = null) {
 
     const coupleId = await getMyCouple();
 
@@ -1103,6 +1138,7 @@ async function addSliderImage(image) {
         sliderRef,
         {
             ...uploaded,
+            crop: cleanSliderCrop(crop),
             order: nextOrder,
             active: true,
             coupleId,
@@ -3190,6 +3226,8 @@ window.firebase = {
 
     addSong,
     updateSong,
+    setFavorite,
+    updateSliderCrop,
     markSeen,
     savePushToken,
     removePushToken,

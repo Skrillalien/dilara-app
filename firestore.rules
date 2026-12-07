@@ -76,13 +76,13 @@ service cloud.firestore {
         || premiumPartOk(c.get('premium', {}).get('store', null));
     }
 
-    // Ücretsiz planda 36 fotoğraf (fotoğraflı anılar dahil) ve 36 şarkı.
+    // Ücretsiz planda 36 fotoğraf (fotoğraflı anılar dahil) ve 50 şarkı.
     // Sayılar couples.usage'ta, sunucu tutar (functions → recountUsage).
     function freeLimitOk(coupleId, kind) {
       return !premiumEnforced()
         || couplePremium(get(/databases/$(database)/documents/couples/$(coupleId)).data)
         || get(/databases/$(database)/documents/couples/$(coupleId)).data
-             .get('usage', {}).get(kind, 0) < 36;
+             .get('usage', {}).get(kind, 0) < (kind == 'songs' ? 50 : 36);
     }
 
     function hasPhotoData(d) {

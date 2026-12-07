@@ -31,7 +31,7 @@ const PREMIUM_PLANS = [
 ];
 
 const PREMIUM_FEATURES = [
-    ["📸", "Sınırsız fotoğraf ve şarkı", "Ücretsiz planda 36 fotoğraf (anılardakiler dahil) ve 36 şarkı"],
+    ["📸", "Sınırsız fotoğraf ve şarkı", "Ücretsiz planda 36 fotoğraf (anılardakiler dahil) ve 50 şarkı"],
     ["💌", "Aynı anda 20 mühürlü mektup", "Ücretsiz planda aynı anda 1 mektup"],
     ["🫶", "Yan Yana istatistikleri", "Birlikte geçirdiğiniz günlerin aylık ve yıllık dökümü"],
     ["💬", "Kendi sorularınız", "Günün Sorusu'na kendi sorularınızı ekleyin"],
@@ -151,9 +151,9 @@ function renderPremiumStatus() {
 
 // ── Premium ekranı ──────────────────────────────────────────
 
-// ── Ücretsiz kota: 36 fotoğraf (anı fotoğrafları dahil), 36 şarkı ──
+// ── Ücretsiz kota: 36 fotoğraf (anı fotoğrafları dahil), 50 şarkı ──
 // Sunucudaki eşi: functions/index.js → FREE_LIMITS, firestore.rules → freeLimitOk
-const FREE_LIMITS = { photos: 36, songs: 36 };
+const FREE_LIMITS = { photos: 36, songs: 50 };
 const QUOTA_WORDS = { photos: "fotoğraf", songs: "şarkı" };
 
 let usageRefreshAsked = false;
