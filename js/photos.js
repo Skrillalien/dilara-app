@@ -1,4 +1,9 @@
 let galleryItems = [];
+// Filtreye göre ekranda görünenler (openImage bu listenin sırasını kullanır)
+let galleryShown = [];
+let galleryFilter = "all";
+
+const GALLERY_KIND = { photo: "photos", memory: "memories", dream: "dreams" };
 
 async function getGalleryItems() {
 
@@ -20,6 +25,7 @@ async function getGalleryItems() {
             imageUrl: m.imageUrl,
             thumbUrl: m.thumbUrl,
             together: m.together,
+            favorite: !!m.favorite,
             width: m.width,
             height: m.height,
             createdAt: m.createdAt,
@@ -36,6 +42,7 @@ async function getGalleryItems() {
             id: d.id,
             imageUrl: d.imageUrl,
             thumbUrl: d.thumbUrl,
+            favorite: !!d.favorite,
             width: d.width,
             height: d.height,
             createdAt: d.photoAt || d.completedAt || d.createdAt,
@@ -100,6 +107,32 @@ async function loadPhotos() {
 
     galleryItems = await getGalleryItems();
 
+    renderGallery();
+
+}
+
+function galleryMatches(item, filter) {
+    if (filter === "fav") return !!item.favorite;
+    if (filter === "together") return !!item.together;
+    if (filter === "dream") return item.type === "dream";
+    return true;
+}
+
+function setGalleryFilter(filter) {
+    galleryFilter = filter;
+    window.appHaptics?.light?.();
+    renderGallery();
+}
+
+function renderGallery() {
+
+    const grid = document.getElementById("photosGrid");
+
+    if (!grid) return;
+
+    grid.innerHTML = "";
+    galleryShown = [];
+
     if (!galleryItems.length) {
         grid.innerHTML = typeof emptyPhotosHtml === "function" ? emptyPhotosHtml() : "";
         grid.classList.add("is-empty");
@@ -108,7 +141,31 @@ async function loadPhotos() {
 
     grid.classList.remove("is-empty");
 
-    const groups = groupPhotosByMonth(galleryItems);
+    const count = f => galleryItems.filter(i => galleryMatches(i, f)).length;
+    const chips = [
+        { id: "all", label: "Tümü", count: galleryItems.length },
+        { id: "fav", label: "★ Favoriler", count: count("fav") }
+    ];
+    if (count("together")) chips.push({ id: "together", label: "💞 Birlikte", count: count("together") });
+    if (count("dream")) chips.push({ id: "dream", label: "✨ Hayaller", count: count("dream") });
+
+    // Filtre seçenekleri boşaldıysa (ör. son favori kaldırıldı) Tümü'ne dönme: boş mesaj göster
+    if (!chips.some(c => c.id === galleryFilter)) galleryFilter = "all";
+
+    grid.insertAdjacentHTML("beforeend", typeof renderFavChips === "function"
+        ? renderFavChips(chips, galleryFilter, "setGalleryFilter")
+        : "");
+
+    galleryShown = galleryItems.filter(i => galleryMatches(i, galleryFilter));
+
+    if (!galleryShown.length) {
+        grid.insertAdjacentHTML("beforeend", galleryFilter === "fav"
+            ? `<div class="fav-empty">Henüz favori fotoğrafınız yok.<br>Bir fotoğrafı açıp <b>☆</b>'a dokunun.</div>`
+            : `<div class="fav-empty">Burada henüz fotoğraf yok.</div>`);
+        return;
+    }
+
+    const groups = groupPhotosByMonth(galleryShown);
 
     let globalIndex = 0;
 
@@ -137,6 +194,7 @@ async function loadPhotos() {
                 <div class="photo-card">
 
                     ${photo.together ? `<span class="together-dot" title="Birlikteydik">💞</span>` : ""}
+                    ${photo.favorite ? `<span class="photo-fav" aria-label="Favori">★</span>` : ""}
 
                     <div class="photo-cell">
                         <img
@@ -280,5 +338,51 @@ async function deleteSelectedPhoto(){
     showToast("🗑️ Fotoğraf silindi");
 
     loadPhotos();
+
+}
+
+// ── Favori (★) — ortak: biriniz işaretleyince ikinizde de favori ──
+
+let viewerFavItem = null;
+
+function renderViewerFav() {
+
+    const btn = document.getElementById("viewerFavBtn");
+    if (!btn) return;
+
+    btn.style.display = viewerFavItem ? "" : "none";
+    if (!viewerFavItem) return;
+
+    const on = !!viewerFavItem.favorite;
+    btn.classList.toggle("on", on);
+    btn.textContent = on ? "★" : "☆";
+    btn.setAttribute("aria-pressed", String(on));
+    btn.setAttribute("aria-label", on ? "Favorilerden çıkar" : "Favorilere ekle");
+
+}
+
+async function toggleViewerFavorite(event) {
+
+    event?.stopPropagation();
+
+    const item = viewerFavItem;
+    const kind = item && GALLERY_KIND[item.type];
+    if (!kind) return;
+
+    const value = !item.favorite;
+    item.favorite = value;
+    renderViewerFav();
+    window.appHaptics?.light?.();
+
+    try {
+        await window.firebase.setFavorite(kind, item.id, value);
+        if (value) showToast("★ Favorilere eklendi");
+        renderGallery();
+    } catch (error) {
+        console.error("Favori kaydedilemedi:", error);
+        item.favorite = !value;
+        renderViewerFav();
+        showToast("Kaydedilemedi, tekrar dene.");
+    }
 
 }

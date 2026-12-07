@@ -11,7 +11,7 @@ Premium çift başınadır (`couples/{id}.premium`). İki kaynağı var:
 
 Şimdilik `PREMIUM_ENFORCED = false` (js/app.js ve functions/index.js) ve `premiumEnforced()` false (firestore.rules): 👑 özellikler herkese açık. Satış başlayınca üçü birlikte `true` yapılır.
 
-Ücretsiz kota: 36 fotoğraf (Fotoğraflarımız + fotoğraflı anılar birlikte) ve 36 şarkı. Sayılar `couples.usage`'ta, sunucu her ekleme/silmede baştan sayar (`recountUsage`). Sınır üç yerde: js/premium.js `FREE_LIMITS`, functions/index.js `FREE_LIMITS`, firestore.rules `freeLimitOk` (36).
+Ücretsiz kota: 36 fotoğraf (Fotoğraflarımız + fotoğraflı anılar birlikte) ve 50 şarkı. Sayılar `couples.usage`'ta, sunucu her ekleme/silmede baştan sayar (`recountUsage`). Sınır üç yerde: js/premium.js `FREE_LIMITS`, functions/index.js `FREE_LIMITS`, firestore.rules `freeLimitOk` (36 / 50).
 
 ## Fiyatlar
 

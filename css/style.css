@@ -12681,3 +12681,302 @@ body.is-scrolling :is(.water-wave, .streak-flame, .streak-rescue-emoji,
 [data-theme="kahvekoyu"] .streak-bar-fill{
     background:linear-gradient(90deg, #a8792b, #e2b857, #f6dc93);
 }
+
+/* ═════════════════════════════════════════════════════════
+   Favoriler (★) ve filtre satırı: şarkılar + fotoğraflar
+   ═════════════════════════════════════════════════════════ */
+.fav-chips{
+    display:flex;
+    gap:8px;
+    overflow-x:auto;
+    margin:2px -16px 12px;
+    padding:0 16px;
+    scrollbar-width:none;
+    -webkit-overflow-scrolling:touch;
+}
+.fav-chips::-webkit-scrollbar{ display:none; }
+.fav-chips button{
+    flex-shrink:0;
+    padding:7px 13px;
+    border-radius:999px;
+    border:1px solid var(--border);
+    background:var(--surface);
+    color:var(--muted);
+    font:inherit;
+    font-size:13px;
+    font-weight:600;
+    cursor:pointer;
+    -webkit-tap-highlight-color:transparent;
+    transition:background .2s, border-color .2s, color .2s;
+}
+.fav-chips button.on{
+    background:rgba(var(--accent-rgb), .16);
+    border-color:rgba(var(--accent-rgb), .5);
+    color:var(--text);
+}
+.fav-chips .cnt{ margin-left:4px; opacity:.6; font-weight:500; }
+.fav-empty{
+    padding:28px 16px;
+    text-align:center;
+    color:var(--muted);
+    font-size:14px;
+    line-height:1.5;
+    border:1px dashed var(--border);
+    border-radius:16px;
+}
+#photosGrid .fav-chips,
+#photosGrid .fav-empty{ grid-column:1 / -1; }
+
+/* Şarkı kartı: ★ düğmesi */
+.song-fav-btn{
+    width:34px;
+    height:34px;
+    display:grid;
+    place-items:center;
+    border:none;
+    border-radius:10px;
+    background:transparent;
+    color:rgba(var(--accent-rgb), .45);
+    font-size:19px;
+    line-height:1;
+    cursor:pointer;
+    -webkit-tap-highlight-color:transparent;
+    transition:transform .15s, color .2s;
+}
+.song-fav-btn:active{ transform:scale(.85); }
+.song-fav-btn.on{
+    color:var(--accent2);
+    text-shadow:0 0 10px rgba(var(--accent2-rgb), .55);
+}
+
+/* Not: tek satır önizleme, dokununca aşağı doğru açılır */
+.song-note-peek{
+    display:flex;
+    align-items:center;
+    gap:5px;
+    max-width:100%;
+    margin-top:4px;
+    padding:0;
+    border:none;
+    background:none;
+    color:var(--text);
+    opacity:.72;
+    font:inherit;
+    font-size:12.5px;
+    font-style:italic;
+    text-align:left;
+    cursor:pointer;
+    -webkit-tap-highlight-color:transparent;
+}
+.song-note-icon{ font-style:normal; flex-shrink:0; }
+.song-note-line{ min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.song-card.note-open .song-note-peek{ opacity:.45; }
+.song-card.note-open .song-note-line{ visibility:hidden; }
+
+.song-note-wrap{
+    display:grid;
+    grid-template-rows:0fr;
+    transition:grid-template-rows .28s ease;
+}
+.song-note-wrap > .song-note{
+    min-height:0;
+    overflow:hidden;
+    margin-top:0;
+    padding-top:0;
+    padding-bottom:0;
+    opacity:0;
+    transition:opacity .2s ease, margin-top .28s ease, padding .28s ease;
+}
+.song-card.note-open .song-note-wrap{ grid-template-rows:1fr; }
+.song-card.note-open .song-note-wrap > .song-note{
+    margin-top:8px;
+    padding-top:8px;
+    padding-bottom:8px;
+    opacity:1;
+}
+
+/* Fotoğraf: köşede ★ */
+.photo-fav{
+    position:absolute;
+    top:6px;
+    left:7px;
+    z-index:2;
+    font-size:15px;
+    line-height:1;
+    color:#ffd76a;
+    text-shadow:0 1px 4px rgba(0,0,0,.7);
+    pointer-events:none;
+}
+
+/* Büyük görünüm: ★ (indir düğmesinin solunda) */
+.viewer-fav{
+    position:absolute;
+    top:calc(14px + env(safe-area-inset-top));
+    right:68px;
+    z-index:2;
+    width:44px;
+    height:44px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    border:none;
+    border-radius:50%;
+    background:rgba(255,255,255,.14);
+    color:#fff;
+    font-size:22px;
+    line-height:1;
+    cursor:pointer;
+    -webkit-tap-highlight-color:transparent;
+}
+.viewer-fav:active{ background:rgba(255,255,255,.26); }
+.viewer-fav.on{ color:#ffd76a; text-shadow:0 0 10px rgba(255,215,106,.6); }
+
+/* ═════════════════════════════════════════════════════════
+   Kapağı ayarla (js/slider.js)
+   ═════════════════════════════════════════════════════════ */
+.sc-wrap{
+    position:fixed;
+    inset:0;
+    z-index:3000;
+    display:flex;
+    align-items:flex-end;
+    justify-content:center;
+    background:rgba(0,0,0,0);
+    transition:background .24s ease;
+}
+.sc-wrap.show{ background:rgba(0,0,0,.6); }
+.sc-sheet{
+    width:100%;
+    max-width:520px;
+    padding:20px 16px calc(18px + env(safe-area-inset-bottom));
+    border-radius:26px 26px 0 0;
+    border-top:1px solid var(--border);
+    background:var(--surface);
+    box-shadow:0 -20px 50px rgba(0,0,0,.45);
+    transform:translateY(100%);
+    transition:transform .26s ease;
+}
+.sc-wrap.show .sc-sheet{ transform:none; }
+.sc-title{
+    font-family:'Playfair Display', serif;
+    font-size:24px;
+    font-weight:700;
+    color:var(--text);
+}
+.sc-sub{ margin:4px 0 14px; font-size:13.5px; color:var(--muted); }
+.sc-frame{
+    position:relative;
+    margin:0 auto;
+    border-radius:16px;
+    overflow:hidden;
+    background:#000;
+    touch-action:none;
+    cursor:grab;
+    user-select:none;
+    -webkit-user-select:none;
+}
+.sc-frame img{
+    position:absolute;
+    inset:0;
+    width:100%;
+    height:100%;
+    object-fit:cover;
+    pointer-events:none;
+}
+.sc-fade{
+    position:absolute;
+    inset:0;
+    background:linear-gradient(to bottom, transparent 45%, rgba(var(--bg-rgb), .55));
+    pointer-events:none;
+}
+.sc-names{
+    position:absolute;
+    left:0;
+    right:0;
+    bottom:16px;
+    text-align:center;
+    font-family:'Playfair Display', serif;
+    font-size:24px;
+    font-weight:700;
+    color:#fff;
+    text-shadow:0 2px 10px rgba(0,0,0,.6);
+    pointer-events:none;
+}
+.sc-grid{
+    position:absolute;
+    inset:0;
+    border:2px solid rgba(255,255,255,.85);
+    border-radius:16px;
+    background-image:
+        linear-gradient(rgba(255,255,255,.22) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,.22) 1px, transparent 1px);
+    background-size:33.33% 33.33%;
+    background-position:-1px -1px;
+    pointer-events:none;
+}
+.sc-hint{
+    position:absolute;
+    top:10px;
+    left:50%;
+    transform:translateX(-50%);
+    padding:6px 12px;
+    border-radius:999px;
+    background:rgba(0,0,0,.6);
+    color:#fff;
+    font-size:12.5px;
+    white-space:nowrap;
+    pointer-events:none;
+}
+.sc-zoom{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    margin:16px 4px;
+    color:var(--muted);
+    font-size:18px;
+}
+.sc-zoom input{ flex:1; accent-color:var(--accent); }
+.sc-btns{ display:flex; gap:10px; }
+.sc-btns button,
+.sc-cancel{
+    flex:1;
+    padding:14px;
+    border-radius:14px;
+    border:1px solid var(--border);
+    background:var(--surface2);
+    color:var(--text);
+    font:inherit;
+    font-size:15px;
+    font-weight:600;
+    cursor:pointer;
+}
+.sc-btns .sc-save{
+    border:none;
+    background:linear-gradient(135deg, var(--accent), var(--accent2));
+    color:#fff;
+}
+[data-theme="kahvekoyu"] .sc-btns .sc-save,
+[data-theme="kahve"] .sc-btns .sc-save{ color:#1a1009; }
+.sc-cancel{
+    display:block;
+    width:100%;
+    margin-top:8px;
+    border:none;
+    background:none;
+    color:var(--muted);
+    font-weight:500;
+}
+
+/* Kapak listesinde "Ayarla" */
+.sm-crop{
+    flex-shrink:0;
+    padding:7px 11px;
+    border-radius:10px;
+    border:1px solid var(--border);
+    background:var(--surface2);
+    color:var(--text);
+    font:inherit;
+    font-size:13px;
+    font-weight:600;
+    cursor:pointer;
+}

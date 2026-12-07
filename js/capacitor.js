@@ -235,6 +235,8 @@ function closeTopLayer() {
 
     if (typeof closePremium === "function" && closePremium()) return true;
 
+    if (typeof closeSliderCropper === "function" && closeSliderCropper(null)) return true;
+
     if (typeof closeSliderManager === "function" && closeSliderManager()) return true;
 
     if (typeof closeWrapped === "function" && closeWrapped()) return true;

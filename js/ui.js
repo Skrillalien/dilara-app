@@ -354,11 +354,18 @@ function showPage(page) {
 
 function openImage(index) {
 
-    const photo = galleryItems[index];
+    const list = typeof galleryShown !== "undefined" ? galleryShown : galleryItems;
+    const photo = list[index];
 
     if (!photo) return;
 
     showInViewer(photo);
+
+    // Galeriden açılınca ★ favori düğmesi görünür (js/photos.js)
+    if (typeof renderViewerFav === "function") {
+        viewerFavItem = photo;
+        renderViewerFav();
+    }
 
     document.getElementById("viewerAuthor").textContent =
         authorInfo(photo).label;
