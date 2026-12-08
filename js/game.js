@@ -341,6 +341,7 @@ function startGame() {
     window.firebase.listenGames(list => {
 
         gameGames = list || [];
+        gameRememberKeys(gameGames);
 
         gameCheckNotices();
         renderGameEverywhere();
@@ -809,6 +810,33 @@ function gameFillPrompt(raw) {
 
 }
 
+// Çıkan ipuçlarını bu telefonda da hatırla (en fazla 800)
+const GAME_USED_KEY = "gameUsedKeys";
+
+function gameUsedKeys() {
+    try { return JSON.parse(localStorage.getItem(GAME_USED_KEY) || "{}") || {}; }
+    catch { return {}; }
+}
+
+function gameRememberKeys(list) {
+
+    const used = gameUsedKeys();
+    let changed = false;
+
+    (list || []).forEach(g => {
+        const at = g.createdAt || Date.now();
+        (g.promptKeys || g.prompts || []).forEach(k => {
+            if ((used[k] || 0) < at) { used[k] = at; changed = true; }
+        });
+    });
+
+    if (!changed) return;
+
+    const entries = Object.entries(used).sort((a, b) => b[1] - a[1]).slice(0, 800);
+    try { localStorage.setItem(GAME_USED_KEY, JSON.stringify(Object.fromEntries(entries))); } catch {}
+
+}
+
 // İpuçlarını seç: daha önce çıkmamış olanlar önce, hepsi çıkınca en
 // eskiden çıkanlar. İki telefonun da oynadığı bütün oyunlara bakılır,
 // böylece aynı ipucu art arda iki oyunda gelmez.
@@ -821,11 +849,13 @@ function gamePickPrompts(topic, count, kind = "aynikafa") {
         ? mixKeys.flatMap(k => source[k])
         : [...(source[topic] || source.general)];
 
-    const lastUsed = {};
+    // Telefonun kendi hafızası + çiftin bütün oyunları (oyun kaydı silinse
+    // ya da henüz gelmemiş olsa bile yakın zamanda çıkanlar tekrar gelmesin)
+    const lastUsed = { ...gameUsedKeys() };
 
     gameGames.forEach(g => {
         const keys = g.promptKeys || g.prompts || [];
-        const at = g.createdAt || 0;
+        const at = g.createdAt || Date.now();
         keys.forEach(k => { if ((lastUsed[k] || 0) < at) lastUsed[k] = at; });
     });
 
@@ -872,6 +902,8 @@ async function callGame(button, kind = "aynikafa") {
             prompts: picked.prompts,
             promptKeys: picked.keys
         });
+
+        gameRememberKeys([{ promptKeys: picked.keys, createdAt: Date.now() }]);
 
         window.appHaptics?.light?.();
 
