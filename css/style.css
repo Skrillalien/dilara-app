@@ -13316,3 +13316,102 @@ body.hb-open{ overflow:hidden; }
 @media (prefers-reduced-motion: reduce){
     .hb-card-heart, .hb-card-ecg path, .hb-heart.pop, .brand-mark.hb-logo-beat{ animation:none; }
 }
+
+/* ── Aşk Puanı kuponları: kimin yapacağı belli olsun ── */
+.love-section.split{
+    display:flex;
+    align-items:baseline;
+    flex-wrap:wrap;
+    gap:4px 8px;
+    text-transform:none;
+    letter-spacing:0;
+}
+.love-section.split b{
+    color:var(--g-text);
+    font-size:12px;
+    font-weight:800;
+    letter-spacing:.06em;
+    text-transform:uppercase;
+}
+.love-section.split span{ font-size:11.5px; font-weight:500; }
+
+/* İkon + köşede kimin kalbi */
+.love-coupon i.love-ic,
+.love-ticket i.love-ic{
+    position:relative;
+    display:grid;
+    place-items:center;
+    width:42px;
+    height:42px;
+    border-radius:13px;
+    background:rgba(255,255,255,.07);
+    font-size:23px;
+}
+.love-ic em{
+    position:absolute;
+    right:-6px;
+    bottom:-6px;
+    display:grid;
+    place-items:center;
+    width:21px;
+    height:21px;
+    border-radius:50%;
+    background:var(--surface);
+    font-size:12.5px;
+    font-style:normal;
+    line-height:1;
+    box-shadow:0 1px 4px rgba(0,0,0,.35);
+}
+
+.love-ticket{ border-left-width:4px; }
+.love-ticket.todo{
+    border-color:rgba(252,211,77,.75);
+    background:linear-gradient(90deg, rgba(252,211,77,.16), rgba(255,255,255,.04) 65%);
+}
+.love-ticket.owed{
+    border-color:rgba(255,255,255,.18);
+    border-left-color:rgba(var(--accent2-rgb), .8);
+    background:linear-gradient(90deg, rgba(var(--accent2-rgb), .12), rgba(255,255,255,.04) 65%);
+}
+.love-ticket button.remind{
+    background:rgba(255,255,255,.12);
+    color:var(--g-text);
+}
+.love-ticket button.remind:disabled{ opacity:.6; }
+.love-ticket small,
+.love-coupon small{ font-size:11.5px; }
+.love-coupon b,
+.love-ticket b{ font-size:14px; }
+
+/* Senin kuponların: satın alınmaz, düz kenar */
+.love-coupon.own{
+    border-style:solid;
+    border-color:var(--g-line, rgba(255,255,255,.14));
+    background:rgba(255,255,255,.04);
+}
+.love-coupon.own::before,
+.love-coupon.own::after{ display:none; }
+
+.love-hint b{ color:var(--g-text); }
+
+.love-add{
+    display:block;
+    width:100%;
+    margin:4px 0 6px;
+    padding:13px;
+    border:1.5px dashed rgba(var(--accent-rgb), .55);
+    border-radius:16px;
+    background:transparent;
+    color:var(--accent);
+    font-family:inherit;
+    font-size:14px;
+    font-weight:700;
+    cursor:pointer;
+}
+
+.love-tabs button{ font-size:12.5px; line-height:1.25; }
+
+[data-light] .love-coupon i.love-ic,
+[data-light] .love-ticket i.love-ic{ background:rgba(0,0,0,.05); }
+[data-light] .love-ticket button.remind{ background:rgba(0,0,0,.07); }
+[data-light] .love-coupon.own{ background:rgba(0,0,0,.03); border-color:rgba(0,0,0,.1); }
