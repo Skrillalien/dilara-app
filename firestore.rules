@@ -165,7 +165,9 @@ service cloud.firestore {
       function shared() {
         return collection in [
           'memories', 'songs', 'dreams', 'photos',
-          'sliderImages', 'events', 'misses', 'moodLogs', 'nudges'
+          'sliderImages', 'events', 'misses', 'moodLogs', 'nudges',
+          // Kalp atışı: gönderen kendi adına, kendi çiftine (js/heartbeat.js)
+          'heartbeats'
         ];
       }
 

@@ -26,6 +26,33 @@ window.appHaptics = {
 
         }
 
+    },
+
+    // Kalp atışı (js/heartbeat.js): iPhone'da Taptic vuruşları,
+    // Android'de titreşim motoru
+    async impact(style = "heavy") {
+
+        try {
+            await Haptics.impact({
+                style: style === "heavy" ? ImpactStyle.Heavy
+                    : style === "medium" ? ImpactStyle.Medium
+                    : ImpactStyle.Light
+            });
+        } catch (error) {
+            navigator.vibrate?.(style === "heavy" ? 45 : 25);
+        }
+
+    },
+
+    // Android: yeni titreşim eskisini keser; vibrate(1) = durdur
+    async vibrate(ms) {
+
+        try {
+            await Haptics.vibrate({ duration: Math.max(1, Math.round(ms)) });
+        } catch (error) {
+            navigator.vibrate?.(ms);
+        }
+
     }
 
 };
@@ -234,6 +261,8 @@ function closeTopLayer() {
     if (typeof closeNowPlayingSheet === "function" && closeNowPlayingSheet()) return true;
 
     if (typeof closePremium === "function" && closePremium()) return true;
+
+    if (typeof closeHeartbeat === "function" && closeHeartbeat()) return true;
 
     if (typeof closeSliderCropper === "function" && closeSliderCropper(null)) return true;
 

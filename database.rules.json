@@ -1,0 +1,26 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    "hb": {
+      "$coupleId": {
+        ".read": "auth != null && root.child('hbMembers').child($coupleId).child(auth.uid).val() === true",
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid && root.child('hbMembers').child($coupleId).child(auth.uid).val() === true",
+          ".validate": "newData.val() === null || (newData.hasChildren(['down', 'seq', 't']) && newData.child('down').isBoolean() && newData.child('seq').isNumber() && newData.child('t').isNumber())",
+          "here": { ".validate": true },
+          "down": { ".validate": true },
+          "seq": { ".validate": true },
+          "t": { ".validate": true },
+          "$other": { ".validate": false }
+        }
+      }
+    },
+
+    "hbMembers": {
+      ".read": false,
+      ".write": false
+    }
+  }
+}

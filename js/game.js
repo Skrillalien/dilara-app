@@ -336,6 +336,8 @@ function startGame() {
 
         renderGameEverywhere();
 
+        if (typeof heartbeatPresenceChanged === "function") heartbeatPresenceChanged();
+
     });
 
     window.firebase.listenGames(list => {
