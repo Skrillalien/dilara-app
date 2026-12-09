@@ -215,6 +215,13 @@ function openAppTarget(target) {
 
     if (!target) return;
 
+    // Kalp atışı bildirimi: son gelen atışı çal
+    if (target === "heartbeat") {
+        showPage("home");
+        if (typeof openHeartbeatInbox === "function") setTimeout(openHeartbeatInbox, 300);
+        return;
+    }
+
     // Bugün geçen yıl bildirimi: anıları aç
     if (target === "onthisday") {
         showPage("home");

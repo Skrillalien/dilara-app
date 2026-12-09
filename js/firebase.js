@@ -46,7 +46,7 @@ import {
     initializeFirestore,
     persistentLocalCache,
     persistentMultipleTabManager
-} from './vendor/firebase-10.12.0.js';
+} from './vendor/firebase-10.12.0.js?v=2';
 
 const firebaseConfig = {
     apiKey: "AIzaSyDWzpBdbdb_db25-tSD27A0IEGW1MeUlJM",
@@ -54,7 +54,9 @@ const firebaseConfig = {
     projectId: "dilara-app-6c7ab",
     storageBucket: "dilara-app-6c7ab.firebasestorage.app",
     messagingSenderId: "1047372766813",
-    appId: "1:1047372766813:web:0e6cb16013ea74927937b4"
+    appId: "1:1047372766813:web:0e6cb16013ea74927937b4",
+    // Kalp atışı canlı modu (js/heartbeat.js) — Realtime Database, Belçika
+    databaseURL: "https://dilara-app-6c7ab-default-rtdb.europe-west1.firebasedatabase.app"
 };
 
 const app = initializeApp(firebaseConfig);
@@ -2003,6 +2005,148 @@ async function sendNudge(type, extra = {}) {
 
 }
 
+// ── Kalp atışı (js/heartbeat.js) ────────────────────────────
+// Kayıtlı atışlar Firestore'da (heartbeats), bildirim sunucudan.
+// Canlı mod Realtime Database'de: sadece ekran açıkken yüklenir.
+
+async function sendHeartbeat({ kind, taps, dur }) {
+
+    const user = auth.currentUser;
+    const coupleId = await getMyCouple();
+    const toId = window.couplePartnerUid || null;
+
+    if (!user || !coupleId || !toId) throw new Error("COUPLE_NOT_FOUND");
+
+    const clean = (taps || [])
+        .slice(0, 60)
+        .map(([a, b]) => [Math.max(0, Math.round(a)), Math.max(0, Math.round(b))])
+        .filter(([a, b]) => b >= a && b <= 12000);
+
+    await addDoc(collection(db, "heartbeats"), {
+        coupleId,
+        authorId: user.uid,
+        toId,
+        kind: kind === "pulse" ? "pulse" : "taps",
+        taps: clean.flat(),
+        dur: Math.min(12000, Math.round(dur || 0)),
+        createdAt: serverTimestamp()
+    });
+
+}
+
+function listenHeartbeats(callback) {
+
+    let unsubscribe = null;
+    let stopped = false;
+
+    getMyCouple().then(coupleId => {
+
+        const uid = auth.currentUser?.uid;
+
+        if (!coupleId || !uid || stopped) return;
+
+        unsubscribe = onSnapshot(
+            query(collection(db, "heartbeats"), where("coupleId", "==", coupleId), where("toId", "==", uid)),
+            snap => {
+                const list = snap.docs.map(d => {
+                    const data = d.data({ serverTimestamps: "estimate" });
+                    const flat = Array.isArray(data.taps) ? data.taps : [];
+                    const taps = [];
+                    for (let i = 0; i + 1 < flat.length; i += 2) taps.push([flat[i], flat[i + 1]]);
+                    return {
+                        id: d.id,
+                        authorId: data.authorId,
+                        kind: data.kind,
+                        taps,
+                        dur: data.dur || 0,
+                        createdAt: data.createdAt?.toMillis?.() || 0,
+                        pending: d.metadata.hasPendingWrites
+                    };
+                }).sort((a, b) => b.createdAt - a.createdAt);
+                callback(list);
+            },
+            error => console.error("Kalp atışları dinlenemedi:", error)
+        );
+
+    });
+
+    return () => {
+        stopped = true;
+        unsubscribe?.();
+    };
+
+}
+
+// Canlı mod: hb/{coupleId}/{uid} = { here, down, seq, t }
+let liveDb = null;
+let liveMod = null;
+
+async function heartbeatLive() {
+
+    if (liveDb) return { db: liveDb, mod: liveMod };
+
+    const coupleId = await getMyCouple();
+    if (!coupleId) throw new Error("COUPLE_NOT_FOUND");
+
+    // Sunucu bu çiftin iki üyesine canlı kanala izin verir (bir kere yeter)
+    try {
+        if (localStorage.getItem("hbLiveAccess") !== coupleId) {
+            await httpsCallable(functions, "heartbeatLiveAccess")({});
+            localStorage.setItem("hbLiveAccess", coupleId);
+        }
+    } catch (error) {
+        localStorage.removeItem("hbLiveAccess");
+        throw error;
+    }
+
+    liveMod = await import("./vendor/firebase-db-10.12.0.js");
+    liveDb = liveMod.getDatabase(app);
+
+    return { db: liveDb, mod: liveMod };
+
+}
+
+// Canlı kanala katıl; karşı tarafın her değişikliğinde onPartner(state) çağrılır
+async function joinHeartbeatLive(onPartner) {
+
+    const user = auth.currentUser;
+    const coupleId = await getMyCouple();
+    const partner = window.couplePartnerUid;
+
+    if (!user || !coupleId || !partner) throw new Error("COUPLE_NOT_FOUND");
+
+    const { db: rdb, mod } = await heartbeatLive();
+
+    const meRef = mod.ref(rdb, `hb/${coupleId}/${user.uid}`);
+    const partnerRef = mod.ref(rdb, `hb/${coupleId}/${partner}`);
+    const offsetRef = mod.ref(rdb, ".info/serverTimeOffset");
+
+    let offset = 0;
+    let seq = 0;
+
+    const offUnsub = mod.onValue(offsetRef, snap => { offset = Number(snap.val()) || 0; });
+
+    await mod.onDisconnect(meRef).remove();
+    await mod.set(meRef, { here: mod.serverTimestamp(), down: false, seq: 0, t: Date.now() + offset });
+
+    const partnerUnsub = mod.onValue(partnerRef, snap => onPartner(snap.val(), Date.now() + offset));
+
+    return {
+        now: () => Date.now() + offset,
+        press(down) {
+            seq += 1;
+            return mod.update(meRef, { down: !!down, seq, t: Date.now() + offset }).catch(() => {});
+        },
+        async leave() {
+            offUnsub();
+            partnerUnsub();
+            await mod.remove(meRef).catch(() => {});
+            await mod.onDisconnect(meRef).cancel().catch(() => {});
+        }
+    };
+
+}
+
 // ── Aşk Puanı (js/love.js) ──────────────────────────────────
 // Puan / kavanoz / kupon alma sunucuda (functions); kuponlarını
 // herkes kendisi yazar.
@@ -2142,6 +2286,8 @@ async function setOnline(on) {
         coupleId,
         authorId: user.uid,
         on: !!on,
+        // Kalp atışı ekranı açık mı (partnerine "katıl" daveti çıkar)
+        hb: !!on && !!window.heartbeatScreenOpen,
         at: serverTimestamp(),
         local: Date.now()
     });
@@ -2166,6 +2312,7 @@ function listenOnline(callback) {
                     if (d.metadata.hasPendingWrites) return;
                     out[d.get("authorId")] = {
                         on: !!d.get("on"),
+                        hb: !!d.get("hb"),
                         at: d.get("at")?.toMillis?.() || 0,
                         local: d.get("local") || 0
                     };
@@ -3150,6 +3297,9 @@ window.firebase = {
     jarDeposit,
     setOnline,
     listenOnline,
+    sendHeartbeat,
+    listenHeartbeats,
+    joinHeartbeatLive,
     listenGames,
     createGame,
     advanceGame,

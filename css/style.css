@@ -12981,3 +12981,338 @@ body.is-scrolling :is(.water-wave, .streak-flame, .streak-rescue-emoji,
     font-weight:600;
     cursor:pointer;
 }
+
+/* ═════════════════════════════════════════════════════════
+   KALP ATIŞI (js/heartbeat.js)
+   ═════════════════════════════════════════════════════════ */
+
+/* Ana sayfa kartı: ince, tek satır */
+.hb-card{
+    --hb-c:#ff8fb8;
+    display:flex;
+    align-items:center;
+    gap:12px;
+    width:calc(100% - 32px);
+    margin:0 16px 10px;
+    padding:10px 12px 10px 12px;
+    border-radius:18px;
+    border:1px solid var(--border);
+    background:var(--surface);
+    color:var(--text);
+    font:inherit;
+    text-align:left;
+    cursor:pointer;
+    -webkit-tap-highlight-color:transparent;
+    transition:transform .15s, box-shadow .3s, border-color .3s;
+}
+.hb-card:active{ transform:scale(.98); }
+.hb-card-heart{
+    width:30px;
+    height:30px;
+    flex-shrink:0;
+    filter:drop-shadow(0 2px 8px var(--hb-c));
+    animation:hbCardBeat 1.6s ease-in-out infinite;
+}
+.hb-card-heart svg{ width:100%; height:100%; display:block; }
+.hb-card-body{ flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+.hb-card-title{ font-size:15px; font-weight:700; }
+.hb-card-sub{
+    font-size:12.5px;
+    color:var(--muted);
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+}
+.hb-card-sub b{ color:var(--text); font-weight:600; }
+.hb-card-ecg{
+    width:74px;
+    height:28px;
+    flex-shrink:0;
+    overflow:hidden;
+    -webkit-mask-image:linear-gradient(90deg, transparent, #000 30%);
+            mask-image:linear-gradient(90deg, transparent, #000 30%);
+}
+.hb-card-ecg path{
+    fill:none;
+    stroke:var(--hb-c);
+    stroke-width:2;
+    stroke-linejoin:round;
+    stroke-linecap:round;
+    animation:hbCardEcg 2.4s linear infinite;
+}
+.hb-card.online,
+.hb-card.live,
+.hb-card.unheard{
+    border-color:var(--hb-c);
+    box-shadow:0 6px 26px -8px var(--hb-c);
+}
+.hb-card.live .hb-card-heart,
+.hb-card.unheard .hb-card-heart{ animation-duration:.9s; }
+.hb-card.unheard .hb-card-title::after{
+    content:"";
+    display:inline-block;
+    width:7px;
+    height:7px;
+    margin-left:6px;
+    vertical-align:middle;
+    border-radius:50%;
+    background:#ff4d63;
+    box-shadow:0 0 8px #ff4d63;
+}
+@keyframes hbCardBeat{
+    0%, 40%, 100%{ transform:scale(1); }
+    12%{ transform:scale(1.14); }
+    24%{ transform:scale(1.04); }
+    30%{ transform:scale(1.1); }
+}
+@keyframes hbCardEcg{
+    from{ transform:translateX(0); }
+    to{ transform:translateX(-60px); }
+}
+body.is-scrolling :is(.hb-card-heart, .hb-card-ecg path){ animation-play-state:paused; }
+
+/* İsimlerdeki logo arada bir atar */
+.brand-mark.hb-logo-beat{ animation:hbLogoBeat .9s ease-in-out 1; }
+@keyframes hbLogoBeat{
+    0%, 100%{ transform:scale(1); }
+    15%{ transform:scale(1.16); }
+    30%{ transform:scale(1); }
+    45%{ transform:scale(1.1); }
+    60%{ transform:scale(1); }
+}
+#headerContent .brand-mark{ -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
+
+/* ── Tam ekran ── */
+.hb-overlay{
+    --hb-me:#ff8fb8;
+    --hb-them:#ffd166;
+    position:fixed;
+    inset:0;
+    z-index:14000;
+    display:flex;
+    flex-direction:column;
+    background:#000;
+    color:#f4ece2;
+    opacity:0;
+    visibility:hidden;
+    transition:opacity .25s ease, visibility 0s linear .25s;
+    padding-top:env(safe-area-inset-top);
+    padding-bottom:env(safe-area-inset-bottom);
+    user-select:none;
+    -webkit-user-select:none;
+}
+.hb-overlay.open{ opacity:1; visibility:visible; transition:opacity .25s ease; }
+body.hb-open{ overflow:hidden; }
+
+.hb-top{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:14px 16px 0;
+    min-height:50px;
+    color:#b9b3ad;
+    font-size:14px;
+}
+.hb-x{
+    width:38px;
+    height:38px;
+    border:none;
+    border-radius:50%;
+    background:rgba(255,255,255,.09);
+    color:#ddd;
+    font-size:16px;
+    cursor:pointer;
+}
+.hb-lat{ min-width:38px; text-align:right; font-size:12px; color:#7d7873; font-variant-numeric:tabular-nums; }
+
+.hb-who{ text-align:center; padding:10px 20px 0; }
+.hb-name{
+    font-family:'Playfair Display', serif;
+    font-size:26px;
+    font-weight:700;
+    color:#f6eee4;
+}
+.hb-sub{ margin-top:6px; min-height:20px; font-size:13.5px; color:#8f8a86; }
+.hb-sub b{ color:#ffb3c4; }
+.hb-badge{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    padding:5px 11px;
+    border-radius:99px;
+    background:rgba(255,70,90,.14);
+    color:#ff8a98;
+    font-size:12px;
+    font-weight:600;
+}
+.hb-badge i{ width:7px; height:7px; border-radius:50%; background:#ff4d63; box-shadow:0 0 8px #ff4d63; animation:hbBlink 1.2s ease-in-out infinite; }
+.hb-badge.gold{ background:rgba(255,209,102,.14); color:#ffd88a; }
+.hb-badge.gold i{ background:#ffd166; box-shadow:0 0 8px #ffd166; }
+@keyframes hbBlink{ 50%{ opacity:.35; } }
+
+.hb-pad{
+    flex:1;
+    display:flex;
+    flex-direction:column;
+    min-height:0;
+    touch-action:none;
+    cursor:pointer;
+}
+
+.hb-stage{
+    position:relative;
+    flex:1;
+    min-height:220px;
+}
+.hb-glow{
+    position:absolute;
+    left:50%;
+    top:50%;
+    width:240px;
+    height:220px;
+    transform:translate(-50%, -50%);
+    border-radius:50%;
+    background:radial-gradient(circle, var(--hb-me) 0%, transparent 70%);
+    opacity:.32;
+    filter:blur(26px);
+    pointer-events:none;
+    transition:background .4s;
+}
+.hb-heart{
+    position:absolute;
+    left:50%;
+    top:50%;
+    width:210px;
+    height:210px;
+    margin:-105px 0 0 -105px;
+    pointer-events:none;
+    transition:left .45s cubic-bezier(.2,.9,.3,1.2), width .45s, height .45s, margin .45s, opacity .35s;
+}
+.hb-heart svg{ width:100%; height:100%; display:block; overflow:visible; filter:drop-shadow(0 10px 30px rgba(0,0,0,.5)); }
+.hb-heart.pop{ animation:hbPop .42s cubic-bezier(.3,1.6,.5,1); }
+@keyframes hbPop{
+    0%{ transform:scale(1); }
+    30%{ transform:scale(1.13); }
+    100%{ transform:scale(1); }
+}
+
+.hb-heart-them, .hb-heart-merged{ opacity:0; }
+
+/* Gönder / çal: tek kalp */
+.hb-overlay[data-mode="play"] .hb-heart-me{ opacity:0; }
+.hb-overlay[data-mode="play"] .hb-heart-them{ opacity:1; }
+.hb-overlay[data-mode="play"] .hb-glow{ background:radial-gradient(circle, var(--hb-them) 0%, transparent 70%); }
+
+/* Canlı: iki kalp yan yana */
+.hb-overlay[data-mode="live"] .hb-heart-me,
+.hb-overlay[data-mode="live"] .hb-heart-them{
+    width:120px;
+    height:120px;
+    margin:-60px 0 0 -60px;
+    opacity:1;
+}
+.hb-overlay[data-mode="live"] .hb-heart-them{ left:32%; }
+.hb-overlay[data-mode="live"] .hb-heart-me{ left:68%; }
+.hb-overlay[data-mode="live"] .hb-glow{
+    width:300px;
+    background:radial-gradient(circle at 30% 50%, var(--hb-them) 0%, transparent 45%), radial-gradient(circle at 70% 50%, var(--hb-me) 0%, transparent 45%);
+}
+
+/* Birleşme: iki kalp ortada tek kalp olur */
+.hb-overlay.merged .hb-heart-me,
+.hb-overlay.merged .hb-heart-them{ left:50%; opacity:0; }
+.hb-overlay.merged .hb-heart-merged{
+    opacity:1;
+    width:220px;
+    height:220px;
+    margin:-110px 0 0 -110px;
+}
+.hb-overlay.merged .hb-glow{
+    width:280px;
+    height:250px;
+    opacity:.45;
+    background:radial-gradient(circle, var(--hb-them) 0%, var(--hb-me) 40%, transparent 72%);
+}
+.hb-sparks{ position:absolute; left:50%; top:50%; pointer-events:none; }
+.hb-sparks i{
+    position:absolute;
+    width:6px;
+    height:6px;
+    margin:-3px;
+    border-radius:50%;
+    opacity:0;
+    animation:hbSpark 1.1s ease-out forwards;
+}
+@keyframes hbSpark{
+    0%{ transform:translate(0, 0) scale(.4); opacity:1; }
+    100%{ transform:translate(var(--x), var(--y)) scale(1); opacity:0; }
+}
+
+/* Monitör çizgileri */
+.hb-lanes{ display:flex; flex-direction:column; gap:12px; padding:6px 0 0; }
+.hb-lane{
+    position:relative;
+    height:112px;
+    background-image:
+        linear-gradient(rgba(255,255,255,.045) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,.045) 1px, transparent 1px);
+    background-size:18px 18px;
+}
+.hb-overlay[data-mode="live"]:not(.merged) .hb-lane{ height:96px; }
+.hb-lane canvas{ position:absolute; inset:0; width:100%; height:100%; }
+.hb-lane-label{
+    position:absolute;
+    left:16px;
+    top:4px;
+    z-index:1;
+    font-size:11px;
+    font-weight:600;
+    letter-spacing:1px;
+    color:#8b8b8b;
+}
+.hb-lane-val{
+    position:absolute;
+    right:16px;
+    top:0;
+    z-index:1;
+    font-size:22px;
+    font-weight:700;
+    letter-spacing:-.5px;
+    color:var(--hb-me);
+    font-variant-numeric:tabular-nums;
+}
+.hb-lane[data-lane="them"] .hb-lane-val{ color:var(--hb-them); }
+.hb-overlay.merged .hb-lane[data-lane="them"] .hb-lane-val{ color:#ffe3a3; }
+.hb-lane-val small{ font-size:11px; font-weight:600; opacity:.7; margin-left:3px; }
+
+.hb-hint{
+    min-height:42px;
+    padding:12px 24px 6px;
+    text-align:center;
+    font-size:13.5px;
+    line-height:1.5;
+    color:#9a948f;
+}
+.hb-hint b{ color:#ece6df; }
+
+.hb-actions{ display:flex; gap:10px; padding:4px 18px 22px; min-height:26px; }
+.hb-actions:empty{ padding-bottom:12px; }
+.hb-btn{
+    flex:1;
+    padding:15px 8px;
+    border:none;
+    border-radius:16px;
+    background:rgba(255,255,255,.09);
+    color:#eee;
+    font:inherit;
+    font-size:15px;
+    font-weight:600;
+    cursor:pointer;
+}
+.hb-btn.primary{
+    background:linear-gradient(135deg, #ffb4c2, #ff6f8e);
+    color:#2a0d14;
+}
+@media (prefers-reduced-motion: reduce){
+    .hb-card-heart, .hb-card-ecg path, .hb-heart.pop, .brand-mark.hb-logo-beat{ animation:none; }
+}

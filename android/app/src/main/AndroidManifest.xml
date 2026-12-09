@@ -66,6 +66,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
 
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Kalp atışı: dokunuş ritmiyle titreşim (js/heartbeat.js) -->
+    <uses-permission android:name="android.permission.VIBRATE" />
 
     <!-- Yakınlık: sadece uygulama açıkken, kaba konum -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />

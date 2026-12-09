@@ -102,7 +102,7 @@ function withPreview(text, preview) {
 // (ör. partnerin katıldı, hesap silindi) her zaman gider.
 const NOTIFY_CATEGORIES = ["love", "content", "letters", "questions", "reminders", "music"];
 
-async function sendPushToUser(uid, { title, body, data = {}, tag = null, category = null }) {
+async function sendPushToUser(uid, { title, body, data = {}, tag = null, category = null, channelId = "partner", vibrate = null }) {
 
     const userRef = db.doc(`users/${uid}`);
     const userSnap = await userRef.get();
@@ -137,7 +137,7 @@ async function sendPushToUser(uid, { title, body, data = {}, tag = null, categor
         android: {
             priority: "high",
             notification: {
-                channelId: "partner",
+                channelId,
                 icon: "ic_stat_heart",
                 color: "#c084fc",
                 ...(tag ? { tag } : {})
@@ -149,6 +149,7 @@ async function sendPushToUser(uid, { title, body, data = {}, tag = null, categor
             notification: {
                 icon: "./icon-192.png",
                 badge: "./icon-192.png",
+                ...(vibrate ? { vibrate } : {}),
                 ...(tag ? { tag, renotify: true } : {})
             }
         }
@@ -1390,6 +1391,100 @@ exports.onNudge = onDocumentCreated("nudges/{id}", async (event) => {
 
 
 // ═════════════════════════════════════════════════════════════
+// KALP ATIŞI (js/heartbeat.js)
+//
+// heartbeats/{id}: kayıtlı atış (taps: [basış, bırakış, …] ms).
+// Bildirim en fazla 2 dakikada bir; aradakiler bir sonrakinde
+// "3 kalp atışı" diye toplanır (hbPush/{alıcı}). Android'de
+// "heartbeat" kanalı telefonu "güm-güm" titretir (MainActivity).
+//
+// Canlı mod Realtime Database'de (hb/{coupleId}/{uid}); kurallar
+// (database.rules.json) sadece hbMembers/{coupleId}/{uid} kaydı
+// olanlara izin verir. O kaydı heartbeatLiveAccess yazar.
+// ═════════════════════════════════════════════════════════════
+
+const RTDB_URL = "https://dilara-app-6c7ab-default-rtdb.europe-west1.firebasedatabase.app";
+const HB_PUSH_GAP_MS = 2 * 60 * 1000;
+const HB_VIBRATE = [90, 120, 140, 600, 90, 120, 140];
+
+function liveDb() {
+    try { return admin.app().database(RTDB_URL); }
+    catch (error) {
+        logger.warn("Realtime Database açılamadı", { error: error.message });
+        return null;
+    }
+}
+
+exports.onHeartbeat = onDocumentCreated("heartbeats/{id}", async (event) => {
+
+    const data = event.data?.data();
+
+    if (!data?.authorId || !data?.toId || !data?.coupleId) return;
+
+    const couple = await db.doc(`couples/${data.coupleId}`).get();
+    const members = couple.get("members") || [];
+
+    if (!members.includes(data.authorId) || !members.includes(data.toId) || data.authorId === data.toId) {
+        await event.data.ref.delete().catch(() => {});
+        return;
+    }
+
+    // Yıl sonu için sayaç
+    const year = istanbulDayKey(new Date()).slice(0, 4);
+    await couple.ref.update({ [`heartbeatCount.${year}`]: admin.firestore.FieldValue.increment(1) }).catch(() => {});
+
+    // 2 dakikada en fazla bir bildirim
+    const pushRef = db.doc(`hbPush/${data.toId}`);
+    const now = Date.now();
+
+    const count = await db.runTransaction(async tx => {
+        const snap = await tx.get(pushRef);
+        const last = snap.get("lastAt") || 0;
+        const pending = snap.get("pending") || 0;
+        if (now - last < HB_PUSH_GAP_MS) {
+            tx.set(pushRef, { coupleId: data.coupleId, authorId: data.toId, lastAt: last, pending: pending + 1 }, { merge: true });
+            return 0;
+        }
+        tx.set(pushRef, { coupleId: data.coupleId, authorId: data.toId, lastAt: now, pending: 0 }, { merge: true });
+        return pending + 1;
+    });
+
+    if (!count) return;
+
+    const name = await userName(data.authorId);
+
+    await sendPushToUser(data.toId, {
+        title: `💓 ${name}`,
+        body: count > 1
+            ? `Sana ${count} kalp atışı gönderdi · dokun, hisset`
+            : "Sana kalp atışını gönderdi · dokun, hisset",
+        data: { page: "heartbeat", type: "heartbeat" },
+        tag: "heartbeat",
+        category: "love",
+        channelId: "heartbeat",
+        vibrate: HB_VIBRATE
+    });
+
+});
+
+// Canlı kanala izin: çiftin iki üyesi hbMembers/{coupleId}'ye yazılır
+exports.heartbeatLiveAccess = onCall(async (request) => {
+
+    const uid = request.auth?.uid;
+    const { coupleId, couple } = await requireCouple(uid);
+    const members = couple.get("members") || [];
+
+    const rtdb = liveDb();
+    if (!rtdb) throw new HttpsError("unavailable", "LIVE_UNAVAILABLE");
+
+    const value = Object.fromEntries(members.map(m => [m, true]));
+    await rtdb.ref(`hbMembers/${coupleId}`).set(value);
+
+    return { ok: true };
+
+});
+
+// ═════════════════════════════════════════════════════════════
 // BUGÜN GEÇEN YIL
 //
 // Her kayda eklendiği günün anahtarı yazılır:
@@ -1868,7 +1963,7 @@ const AUTHORED_COLLECTIONS = [
     "memories", "photos", "songs", "dreams", "events",
     "misses", "moodLogs", "nudges", "letters", "letterContents", "questionAnswers",
     "water", "reminders", "fridge", "notebook", "games", "online",
-    "points", "pointEvents", "coupons", "couponUses",
+    "points", "pointEvents", "coupons", "couponUses", "heartbeats", "hbPush",
     // Eski slider fotoğraflarında authorId yok; onlar çift silinince gider
     "sliderImages"
 ];
@@ -1956,6 +2051,9 @@ exports.deleteAccount = onCall(async (request) => {
 
         // 3) Mühürlü mektup fotoğraflarım
         await deleteStoragePrefix(`couples/${coupleId}/sealed/${uid}/`);
+
+        // 4) Kalp atışı canlı kanal izni (Realtime Database)
+        await liveDb()?.ref(`hbMembers/${coupleId}/${uid}`).remove().catch(() => {});
 
         if (members.length === 0) {
 
@@ -3501,6 +3599,7 @@ async function giftNotebookReminders(couple, members) {
 //                    (hayal kayıtları hariç: geri alıp tekrar tamamlamak puan vermesin)
 //       games        reddedilen / süresi dolan / yarım kalan davetler: 1 gün sonra;
 //                    oynanmış oyunlar: 1 yıl sonra
+//       heartbeats   kalp atışları: 7 gün sonra
 //       reminders    tek seferlik, çalmış ve 30 günden eski hatırlatmalar
 //                    (listede zaten sadece son 10'u görünüyor)
 //   Anılar, fotoğraflar, ruh hali takvimi, Yan Yana günleri, sorular,
@@ -3514,6 +3613,7 @@ const POINT_EVENT_TTL_MS = 60 * DAY_MS;
 const GAME_JUNK_TTL_MS = DAY_MS;
 const GAME_TTL_MS = 365 * DAY_MS;
 const REMINDER_PAST_TTL_MS = 30 * DAY_MS;
+const HB_TTL_MS = 7 * DAY_MS;
 
 // Sorgu boşalana kadar 400'erli siler; silinen sayıyı döner
 async function deleteAllMatching(makeQuery, maxRounds = 50) {
@@ -3612,6 +3712,10 @@ exports.dailyCleanup = onSchedule({ schedule: "20 4 * * *", timeZone: OTD_TIMEZO
         db.collection("reminders").where("dueAt", "==", null),
         d => !d.get("nextAt") && (d.get("lastAt") || 0) > 0 && d.get("lastAt") < now - REMINDER_PAST_TTL_MS
     ));
+
+    // Kalp atışları: 7 gün sonra (bildirimden açılıp dinlenmiş olur)
+    await run("heartbeats", () => deleteAllMatching(() => db.collection("heartbeats")
+        .where("createdAt", "<", admin.firestore.Timestamp.fromMillis(now - HB_TTL_MS))));
 
     const total = Object.values(counts).reduce((a, b) => a + (b || 0), 0);
     if (total) logger.info("Gece temizliği", counts);
