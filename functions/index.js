@@ -1364,6 +1364,22 @@ exports.onNudge = onDocumentCreated("nudges/{id}", async (event) => {
         return;
     }
 
+    // Aşk Puanı → "Hatırlat": alınmış ama yapılmamış kupon
+    if (data?.type === "coupon") {
+        const couple = await db.doc(`couples/${data.coupleId}`).get();
+        const partnerId = (couple.get("members") || []).find(m => m !== data.authorId);
+        if (!partnerId) return;
+        const title = String(data.label || "").slice(0, 40);
+        await sendPushToUser(partnerId, {
+            title: `🎟️ ${await userName(data.authorId)}`,
+            body: title ? `“${title}” kuponun seni bekliyor 😌` : "Bir kuponun seni bekliyor 😌",
+            data: { page: "love", type: "nudge" },
+            tag: "coupon-remind",
+            category: "love"
+        });
+        return;
+    }
+
     const nudge = NUDGES[data?.type];
 
     if (!data || !nudge) return;

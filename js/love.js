@@ -182,7 +182,7 @@ function loveWalletHtml() {
                 <b>${loveBalance()}</b>
                 <small>Aşk puanın${today ? ` · bugün <em>+${today}</em>` : ""}</small>
             </span>
-            ${waiting ? `<span class="love-wallet-badge">${waiting} kupon bekliyor</span>` : ""}
+            ${waiting ? `<span class="love-wallet-badge">${waiting} sözün bekliyor</span>` : ""}
             <span class="love-wallet-go">Kuponlar ›</span>
         </button>
     `;
@@ -227,8 +227,8 @@ function renderLovePage() {
         ${loveWaitingHtml()}
 
         <div class="love-tabs">
-            <button type="button" class="${loveTab === "theirs" ? "on" : ""}" onclick="setLoveTab('theirs')">${loveEsc(loveGen(name))} kuponları</button>
-            <button type="button" class="${loveTab === "mine" ? "on" : ""}" onclick="setLoveTab('mine')">Benimkiler</button>
+            <button type="button" class="${loveTab === "theirs" ? "on" : ""}" onclick="setLoveTab('theirs')">${loveHeart("partner")} ${loveEsc(loveFrom(name))} al</button>
+            <button type="button" class="${loveTab === "mine" ? "on" : ""}" onclick="setLoveTab('mine')">${loveHeart("me")} Benim kuponlarım</button>
             <button type="button" class="${loveTab === "jar" ? "on" : ""}" onclick="setLoveTab('jar')">🫙 Kavanoz</button>
         </div>
 
@@ -245,7 +245,20 @@ function renderLovePage() {
 
 }
 
-// Bekleyen (alınmış ama henüz yapılmamış) kuponlar
+// Kalp: Ayarlar → Kalbim (kuponu kim yerine getirecek)
+function loveHeart(who) {
+    if (typeof coupleHearts === "undefined") return who === "me" ? "💙" : "🩷";
+    return (who === "me" ? coupleHearts.me : coupleHearts.partner) || "💜";
+}
+
+// Kupon ikonu + köşesinde kimin yapacağını gösteren kalp
+function loveIcon(emoji, who) {
+    return `<i class="love-ic">${loveEsc(emoji || "🎟️")}<em>${loveHeart(who)}</em></i>`;
+}
+
+// Bekleyen (alınmış ama henüz yapılmamış) kuponlar: iki grup
+//   Senin sözlerin → ben vereceğim (giverId = ben): "Yaptım ✓"
+//   Sana borçlu    → o verecek (ben aldım): "Hatırlat"
 function loveWaitingHtml() {
 
     const me = loveMe();
@@ -257,21 +270,68 @@ function loveWaitingHtml() {
 
     if (!waiting.length) return "";
 
+    const mine = waiting.filter(u => u.giverId === me);
+    const owed = waiting.filter(u => u.giverId !== me);
+
     return `
-        <div class="love-section">Bekleyenler</div>
-        ${waiting.map(u => `
-            <div class="love-ticket${u.giverId === me ? " todo" : ""}">
-                <i>${loveEsc(u.emoji || "🎟️")}</i>
-                <div>
-                    <b>${loveEsc(u.title)}</b>
-                    <small>${u.giverId === me
-                        ? `${loveEsc(name)} ${u.price} 💗 ile aldı · ${loveWhen(u.createdAt)} · sözünü tut 💜`
-                        : `${loveEsc(loveFrom(name))} · ${loveWhen(u.createdAt)} · bekliyor`}</small>
+        ${mine.length ? `
+            <div class="love-section split"><b>🫡 Senin sözlerin</b><span>${loveEsc(name)} aldı, sen yapacaksın</span></div>
+            ${mine.map(u => `
+                <div class="love-ticket todo">
+                    ${loveIcon(u.emoji, "me")}
+                    <div>
+                        <b>${loveEsc(u.title)}</b>
+                        <small>${loveHeart("partner")} ${loveEsc(name)} ${u.price} 💗 verip aldı · ${loveWhen(u.createdAt)}</small>
+                    </div>
+                    <button type="button" onclick="doneLoveCoupon('${u.id}', this)">Yaptım ✓</button>
                 </div>
-                <button type="button" onclick="doneLoveCoupon('${u.id}', this)">✓ Yapıldı</button>
-            </div>
-        `).join("")}
+            `).join("")}
+        ` : ""}
+        ${owed.length ? `
+            <div class="love-section split"><b>🎁 Sana borçlu</b><span>Sen aldın, ${loveEsc(name)} yapacak</span></div>
+            ${owed.map(u => {
+                const reminded = loveReminded(u.id);
+                return `
+                <div class="love-ticket owed">
+                    ${loveIcon(u.emoji, "partner")}
+                    <div>
+                        <b>${loveEsc(u.title)}</b>
+                        <small>Sen ${u.price} 💗 verip aldın · ${loveWhen(u.createdAt)}</small>
+                    </div>
+                    <button type="button" class="remind"${reminded ? " disabled" : ""} onclick="remindLoveCoupon('${u.id}', this)">${reminded ? "Hatırlatıldı ✓" : "💌 Hatırlat"}</button>
+                </div>
+            `; }).join("")}
+        ` : ""}
     `;
+
+}
+
+// Hatırlat: 30 dakikada bir
+const LOVE_REMIND_MS = 30 * 60 * 1000;
+
+function loveReminded(id) {
+    try { return Date.now() - (Number(localStorage.getItem(`loveRemind_${id}`)) || 0) < LOVE_REMIND_MS; }
+    catch { return false; }
+}
+
+async function remindLoveCoupon(id, button) {
+
+    const u = loveState.uses.find(x => x.id === id);
+    if (!u || loveReminded(id)) return;
+
+    if (button) button.disabled = true;
+
+    try {
+        await window.firebase.sendNudge("coupon", { label: u.title });
+        try { localStorage.setItem(`loveRemind_${id}`, String(Date.now())); } catch {}
+        window.appHaptics?.light?.();
+        showToast(`💌 ${lovePartnerName()} hatırlatıldı`);
+        if (button) button.textContent = "Hatırlatıldı ✓";
+    } catch (error) {
+        console.error(error);
+        showToast("Gönderilemedi, tekrar dene.");
+        if (button) button.disabled = false;
+    }
 
 }
 
@@ -279,19 +339,26 @@ function loveCouponRow(c, buyable) {
 
     const balance = loveBalance();
     const can = balance >= c.price;
+    const name = lovePartnerName();
+
+    let sub;
+    if (buyable) {
+        sub = `${loveEsc(name)} verir${can ? "" : ` · ${c.price - balance} 💗 eksik`}`;
+    } else {
+        const n = loveState.uses.filter(u => u.couponId === c.id).length;
+        sub = `Sen verirsin · ${n ? `${n} kez alındı` : "henüz alınmadı"}`;
+    }
 
     return `
         <div class="love-coupon${buyable ? "" : " own"}" ${buyable ? "" : `onclick="openLoveCoupon('${c.id}')"`}>
-            <i>${loveEsc(c.emoji || "🎟️")}</i>
+            ${loveIcon(c.emoji, buyable ? "partner" : "me")}
             <div>
                 <b>${loveEsc(c.title)}</b>
-                <small>${buyable
-                    ? `${loveEsc(loveFrom(lovePartnerName()))}`
-                    : (() => { const n = loveState.uses.filter(u => u.couponId === c.id).length; return n ? `${n} kez alındı` : "Henüz alınmadı"; })()}</small>
+                <small>${sub}</small>
             </div>
             ${buyable
-                ? `<button type="button" class="love-price${can ? "" : " no"}" onclick="buyLoveCoupon('${c.id}', this)">${c.price} 💗</button>`
-                : `<span class="love-price no">${c.price} 💗</span>`}
+                ? `<button type="button" class="love-price${can ? "" : " no"}" onclick="buyLoveCoupon('${c.id}', this)">${can ? "Al · " : ""}${c.price} 💗</button>`
+                : `<span class="love-price no">${c.price} 💗 ✎</span>`}
         </div>
     `;
 
@@ -312,6 +379,7 @@ function loveTheirsHtml() {
         .slice(0, 10);
 
     return `
+        <div class="love-hint left">Bunları <b>${loveEsc(name)} verir</b>. Puanınla al, o da sözünü tutsun 😌</div>
         ${list.length ? list.map(c => loveCouponRow(c, true)).join("") : `
             <div class="love-empty">${loveEsc(name)} henüz kupon eklemedi.<br>Ona söyle, sana neler verebileceğini yazsın 😉</div>
         `}
@@ -319,7 +387,7 @@ function loveTheirsHtml() {
             <div class="love-section">Kullandıkların</div>
             ${used.map(u => `
                 <div class="love-coupon used">
-                    <i>${loveEsc(u.emoji || "🎟️")}</i>
+                    ${loveIcon(u.emoji, "partner")}
                     <div><b>${loveEsc(u.title)}</b><small>✓ ${loveWhen(u.doneAt)} · yapıldı</small></div>
                     <span class="love-price no">${u.price} 💗</span>
                 </div>
@@ -338,9 +406,9 @@ function loveMineHtml() {
     const ideas = LOVE_COUPON_IDEAS.filter(([, t]) => !titles.has(t)).slice(0, 6);
 
     return `
-        <div class="love-hint">${loveEsc(name)} kendi puanıyla alabilir; aldığında sana haber gelir.</div>
+        <div class="love-hint left">Bunları <b>sen verirsin</b>. ${loveEsc(name)} kendi puanıyla alır, sana haber gelir; sen de sözünü tutarsın 💜</div>
         ${list.map(c => loveCouponRow(c, false)).join("")}
-        <button type="button" class="game-btn" onclick="openLoveCoupon()">＋ Kupon ekle</button>
+        <button type="button" class="love-add" onclick="openLoveCoupon()">＋ Yeni kupon ekle</button>
         ${ideas.length ? `
             <div class="love-section">Hazır öneriler</div>
             <div class="love-ideas">
