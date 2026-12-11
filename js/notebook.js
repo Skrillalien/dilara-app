@@ -302,6 +302,22 @@ function nbAboutHtml() {
 
 }
 
+// "2999" → "~2.999 ₺"; sayı değilse olduğu gibi
+function nbPriceText(price) {
+    const raw = String(price || "").trim();
+    if (!raw) return "";
+    const num = Number(raw.replace(/[.\s₺]/g, "").replace(",", "."));
+    return Number.isFinite(num) && num > 0
+        ? `~${num.toLocaleString("tr-TR", { maximumFractionDigits: 2 })} ₺`
+        : nbEsc(raw);
+}
+
+// "https://www.trendyol.com/..." → "trendyol.com"
+function nbLinkHost(link) {
+    try { return new URL(link).hostname.replace(/^www\./, ""); }
+    catch { return link ? "link" : ""; }
+}
+
 function nbIdeasHtml() {
 
     const ideas = nbIdeas();
@@ -312,25 +328,36 @@ function nbIdeasHtml() {
     const typeOf = i => NB_IDEA_TYPES.find(t => t.key === i.type) || NB_IDEA_TYPES[0];
     const when = ms => ms ? new Date(ms).toLocaleDateString("tr-TR", { day: "numeric", month: "short" }) : "";
 
-    const row = i => `
-        <div class="nb-idea${i.givenAt ? " given" : ""}">
-            <button type="button" class="nb-idea-main" onclick="openNotebookEntry('${i.id}')">
+    const row = i => {
+
+        const given = !!i.givenAt;
+        const price = !given ? nbPriceText(i.price) : "";
+        const host = !given ? nbLinkHost(i.link) : "";
+        const meta = given
+            ? `${i.givenFor ? nbEsc(i.givenFor) : when(i.givenAt)}'da verdin`
+            : when(i.createdAt);
+
+        return `
+        <div class="nb-idea${given ? " given" : ""}">
+            <div class="nb-idea-main" role="button" tabindex="0" onclick="openNotebookEntry('${i.id}')">
                 <span class="nb-row-emoji">${typeOf(i).emoji}</span>
                 <span class="nb-row-text">
                     <b>${nbEsc(i.title)}</b>
-                    <small>${[
-                        i.givenAt ? `${i.givenFor ? nbEsc(i.givenFor) : when(i.givenAt)}'da verdin` : "",
-                        !i.givenAt && i.note ? nbEsc(i.note) : "",
-                        !i.givenAt && i.price ? `~${nbEsc(i.price)} ₺` : "",
-                        !i.givenAt && i.link ? "🔗 link" : "",
-                        !i.givenAt ? when(i.createdAt) : ""
-                    ].filter(Boolean).join(" · ")}</small>
+                    ${!given && i.note ? `<span class="nb-idea-note">${nbEsc(i.note)}</span>` : ""}
+                    <span class="nb-idea-meta">
+                        ${price ? `<span class="nb-idea-price">${price}</span>` : ""}
+                        ${host ? `<a class="nb-idea-link" href="${nbEsc(i.link)}" target="_blank" rel="noopener"
+                            onclick="event.stopPropagation()">🔗 ${nbEsc(host)} <span aria-hidden="true">↗</span></a>` : ""}
+                        <small>${meta}</small>
+                    </span>
                 </span>
-            </button>
-            <button type="button" class="nb-check${i.givenAt ? " on" : ""}" aria-label="Verdim"
-                onclick="toggleNotebookGiven('${i.id}')">${i.givenAt ? "✓" : ""}</button>
+            </div>
+            <button type="button" class="nb-check${given ? " on" : ""}" aria-label="Verdim"
+                onclick="toggleNotebookGiven('${i.id}')">${given ? "✓" : ""}</button>
         </div>
     `;
+
+    };
 
     return `
         <div class="nb-sub">🔒 Sadece sen görürsün · ${nbEsc(nbPartnerName())} hiçbir şekilde göremez</div>
