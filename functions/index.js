@@ -2897,9 +2897,10 @@ exports.revenuecatWebhook = onRequest(async (req, res) => {
 // mektuplar ve hayallerden hesaplanır.
 // ═════════════════════════════════════════════════════════════
 
-const WRAPPED_CACHE_MS = 6 * 60 * 60 * 1000;
+const WRAPPED_CACHE_MS = 60 * 60 * 1000;
 // Hesaplama değişince artır: eski önbellek kullanılmaz
-const WRAPPED_VERSION = 3;
+// Sürümü artırmak bütün kayıtlı özetleri sıfırlar (bir sonraki açılışta baştan hesaplanır)
+const WRAPPED_VERSION = 4;
 
 function songPlayKey(link) {
 
@@ -3206,8 +3207,13 @@ exports.getWrapped = onCall({ timeoutSeconds: 120, memory: "512MiB" }, async (re
     const cacheRef = db.doc(`wrapped/${coupleId}_${year}`);
     const cached = await cacheRef.get();
 
-    // Geçmiş yıllar değişmez; bu yıl 6 saatte bir tazelenir
-    const fresh = cached.exists && cached.get("version") === WRAPPED_VERSION && (year < thisYear || Date.now() - (cached.get("computedAt") || 0) < WRAPPED_CACHE_MS);
+    // Bu yıl saatte bir tazelenir. Geçmiş yıl kalıcıdır, ama yıl bitmeden
+    // kaydedilmişse (ör. 31 Aralık akşamı açıldıysa) bir kere daha hesaplanır.
+    const computedAt = cached.get("computedAt") || 0;
+    const yearEnd = Date.UTC(year + 1, 0, 1) - 3 * 60 * 60 * 1000; // İstanbul 1 Ocak 00:00
+    const fresh = cached.exists && cached.get("version") === WRAPPED_VERSION && (year < thisYear
+        ? computedAt >= yearEnd
+        : Date.now() - computedAt < WRAPPED_CACHE_MS);
 
     if (fresh && !request.data?.refresh) return cached.get("data");
 
