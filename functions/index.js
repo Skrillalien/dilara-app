@@ -2166,6 +2166,21 @@ function decodeHtml(text) {
 
 async function spotifyTrackMeta(link) {
 
+    // Önce gömülü oynatıcı (sanatçı adı orada kesin var)
+    const embed = await spotifyEmbedInfo(link);
+    if (embed.artist && embed.title) return { title: embed.title, artist: embed.artist, cover: embed.cover || "" };
+
+    const page = await spotifyPageMeta(link);
+    return {
+        title: embed.title || page.title || "",
+        artist: embed.artist || page.artist || "",
+        cover: embed.cover || page.cover || ""
+    };
+
+}
+
+async function spotifyPageMeta(link) {
+
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 5000);
 
@@ -2218,13 +2233,14 @@ async function spotifyTrackMeta(link) {
 
 }
 
-// Spotify şarkı süresi (ms): gömülü oynatıcı sayfasındaki veriden.
-// Resmî API anahtarı gerektirmez; okunamazsa null (uygulamanın 3 dk'sı kalır).
-async function spotifyTrackDuration(link) {
+// Spotify gömülü oynatıcı sayfası (open.spotify.com/embed/track/…):
+// içindeki __NEXT_DATA__ verisinde şarkı adı, sanatçılar, süre ve kapak
+// var. Resmî API anahtarı gerektirmez; okunamazsa {} (eski yöntemler kalır).
+async function spotifyEmbedInfo(link) {
 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 6000);
-    const headers = { "User-Agent": "Mozilla/5.0 (compatible; KalpKalbe/1.0)" };
+    const headers = { "User-Agent": "Mozilla/5.0 (compatible; KalpKalbe/1.0)", "Accept-Language": "tr,en" };
 
     try {
 
@@ -2236,22 +2252,37 @@ async function spotifyTrackDuration(link) {
             id = (String(res.url).match(/track\/([A-Za-z0-9]+)/) || [])[1];
         }
 
-        if (!id) return null;
+        if (!id) return {};
 
         const res = await fetch(`https://open.spotify.com/embed/track/${id}`, { signal: controller.signal, headers });
 
-        if (!res.ok) return null;
+        if (!res.ok) return {};
 
         const html = await res.text();
-        const ms = Number((html.match(/"duration"\s*:\s*(\d{4,8})/) || [])[1]);
 
-        // 30 sn – 20 dk arası makul
-        return ms >= 30000 && ms <= 20 * 60 * 1000 ? ms : null;
+        let entity = null;
+        const json = (html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/) || [])[1];
+        try { entity = JSON.parse(json)?.props?.pageProps?.state?.data?.entity || null; } catch { entity = null; }
+
+        const ms = Number(entity?.duration || (html.match(/"duration"\s*:\s*(\d{4,8})/) || [])[1]);
+        const artists = Array.isArray(entity?.artists)
+            ? entity.artists.map(a => String(a?.name || "").trim()).filter(Boolean)
+            : [];
+        const images = entity?.visualIdentity?.image || [];
+        const cover = images.slice().sort((a, b) => (b.maxWidth || 0) - (a.maxWidth || 0))[0]?.url || "";
+
+        return {
+            title: String(entity?.name || entity?.title || "").trim(),
+            artist: artists.join(", ").slice(0, 120),
+            cover,
+            // 30 sn – 20 dk arası makul
+            durationMs: ms >= 30000 && ms <= 20 * 60 * 1000 ? ms : null
+        };
 
     } catch (error) {
 
-        logger.warn("Spotify süresi alınamadı", { error: error.message });
-        return null;
+        logger.warn("Spotify oynatıcı bilgisi alınamadı", { error: error.message });
+        return {};
 
     } finally {
 
@@ -2260,6 +2291,46 @@ async function spotifyTrackDuration(link) {
     }
 
 }
+
+// Spotify şarkı süresi (ms); okunamazsa null (uygulamanın 3 dk'sı kalır).
+async function spotifyTrackDuration(link) {
+    return (await spotifyEmbedInfo(link)).durationMs || null;
+}
+
+// Şarkı eklerken: Spotify linkinden şarkı adı + sanatçı (+ kapak)
+// (Spotify'ın oEmbed'i sanatçı vermiyor; uygulama bunu çağırır)
+exports.songMeta = onCall(async (request) => {
+
+    if (!request.auth?.uid) throw new HttpsError("unauthenticated", "SIGN_IN");
+
+    const link = String(request.data?.link || "").trim().slice(0, 500);
+
+    if (!/^https:\/\/(open\.spotify\.com|spotify\.link)\//i.test(link)) {
+        throw new HttpsError("invalid-argument", "NOT_SPOTIFY");
+    }
+
+    return await spotifyTrackMeta(link);
+
+});
+
+// Sanatçısı boş kaydedilmiş Spotify şarkısı: sunucu tamamlar
+exports.fillSongArtist = onDocumentCreated("songs/{id}", async (event) => {
+
+    const data = event.data?.data();
+
+    if (!data || (data.artist || "").trim()) return;
+    if (!/spotify\.(com|link)\//i.test(data.link || "")) return;
+
+    const meta = await spotifyTrackMeta(data.link);
+    const upd = {};
+
+    if (meta.artist) upd.artist = meta.artist;
+    if (!data.cover && meta.cover) upd.cover = meta.cover;
+    if (!(data.title || "").trim() && meta.title) upd.title = meta.title;
+
+    if (Object.keys(upd).length) await event.data.ref.update(upd).catch(() => {});
+
+});
 
 exports.onNowPlaying = onDocumentWritten("nowPlaying/{uid}", async (event) => {
 

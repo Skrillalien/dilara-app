@@ -2009,6 +2009,12 @@ async function sendNudge(type, extra = {}) {
 // Kayıtlı atışlar Firestore'da (heartbeats), bildirim sunucudan.
 // Canlı mod Realtime Database'de: sadece ekran açıkken yüklenir.
 
+// Spotify linkinden şarkı adı + sanatçı (sunucu, functions → songMeta)
+async function getSongMeta(link) {
+    const res = await httpsCallable(functions, "songMeta")({ link });
+    return res.data || null;
+}
+
 async function sendHeartbeat({ kind, taps, dur }) {
 
     const user = auth.currentUser;
@@ -3298,6 +3304,7 @@ window.firebase = {
     setOnline,
     listenOnline,
     sendHeartbeat,
+    getSongMeta,
     listenHeartbeats,
     joinHeartbeatLive,
     listenGames,
