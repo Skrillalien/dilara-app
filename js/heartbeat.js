@@ -406,7 +406,11 @@ function hbRender() {
             hint.innerHTML = hb.partnerOnline
                 ? `${hbEsc(partner)} şu an uygulamada · buraya gelirse <b>canlı</b> olursunuz`
                 : `En fazla 10 sn · bitince <b>${hbEsc(partner)}</b> hisseder`;
-            actions.innerHTML = "";
+            // Gelen son kalp atışını buradan da dinleyebilsin
+            const last = hbInbox.find(i => !i.pending);
+            actions.innerHTML = last
+                ? `<button type="button" class="hb-btn hb-last" onclick="openHeartbeatInbox()">▶ ${hbEsc(hbGenitive(partner))} son kalp atışı · ${hbEsc(hbWhen(last.createdAt))}</button>`
+                : "";
         }
 
     }
@@ -1036,16 +1040,40 @@ function hbUnseen() {
 }
 
 // Bildirime dokununca / karttan: en son gelmemiş (yoksa en son) atışı çal
+// Bildirimden açılınca liste henüz gelmemiş olabilir: en fazla 6 sn bekle
+let hbInboxWaiters = [];
+
 function openHeartbeatInbox() {
+
+    if (!hbInboxLoaded) {
+        startHeartbeat();
+        let done = false;
+        const go = () => { if (done) return; done = true; openHeartbeatInbox(); };
+        hbInboxWaiters.push(go);
+        setTimeout(() => {
+            if (done) return;
+            done = true;
+            showToast?.("Kalp atışı henüz yüklenemedi, birazdan tekrar dene 💓");
+        }, 6000);
+        return;
+    }
+
     const item = hbUnseen()[0] || hbInbox[0];
     if (item) hbPlayItem(item);
     else openHeartbeat();
+
 }
 
 function hbOnInbox(list) {
 
     const firstLoad = !hbInboxLoaded;
     hbInboxLoaded = true;
+    if (hbInboxWaiters.length) {
+        const waiters = hbInboxWaiters;
+        hbInboxWaiters = [];
+        hbInbox = list || [];
+        setTimeout(() => waiters.forEach(fn => fn()), 0);
+    }
     const before = new Set(hbInbox.map(i => i.id));
 
     hbInbox = list || [];
