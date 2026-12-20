@@ -13473,3 +13473,5 @@ body.hb-open{ overflow:hidden; }
 }
 .nb-idea-link:active{ background:rgba(var(--accent-rgb), .14); }
 .nb-idea .nb-check{ align-self:center; }
+
+.hb-btn.hb-last{ flex:1; background:rgba(255,255,255,.07); color:#d9d2cb; font-size:14px; font-weight:600; }
