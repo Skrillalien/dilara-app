@@ -13535,3 +13535,13 @@ body.hb-open{ overflow:hidden; }
 .zc-card-text b{ font-weight:700; }
 .zc-days .y{ color:var(--za-ink,#111); }
 .zc-days .y b{ color:var(--za-ink,#111); }
+
+/* ── Yatay uyarısı (index.html .rotate-hint) ──────────────── */
+.rotate-hint{ display:none; }
+@media (orientation:landscape) and (max-height:520px) and (pointer:coarse){
+  .rotate-hint{ position:fixed; inset:0; z-index:99999; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; background:var(--bg); color:var(--text); }
+  .rotate-hint-phone{ font-size:54px; animation:rotateHint 2.2s ease-in-out infinite; }
+  .rotate-hint-text{ font-size:17px; font-weight:600; }
+  body{ overflow:hidden; }
+}
+@keyframes rotateHint{ 0%,30%{ transform:rotate(-90deg); } 60%,100%{ transform:rotate(0deg); } }
