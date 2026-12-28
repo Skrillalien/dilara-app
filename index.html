@@ -25,7 +25,7 @@
     } catch (e) {}
   </script>
 
-  <link rel="stylesheet" href="css/style.css?v=91">
+  <link rel="stylesheet" href="css/style.css?v=92">
   
   <link
     rel="stylesheet"
@@ -289,6 +289,9 @@
 
     <!-- Kalp atışı (js/heartbeat.js) -->
     <button type="button" class="hb-card" id="heartbeatCard" style="display:none;" onclick="heartbeatCardTap()"></button>
+
+    <!-- Zincirimiz (js/chain.js) -->
+    <button type="button" class="zc-card" id="chainCard" style="display:none;" onclick="chainCardTap()"></button>
 
     <!-- Yılımız (js/wrapped.js) -->
     <div class="wrapped-entry" id="wrappedHomeCard" style="display:none;" onclick="openWrapped()">
@@ -817,6 +820,23 @@
 
 
 <!-- Defter: sevgilin hakkında + gizli hediye fikirleri (js/notebook.js) -->
+<div class="page" id="page-our-chain">
+
+    <div class="photos-page">
+
+        <div class="photos-header">
+            <div class="biz-card-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12c-2-2.6-3.8-4-5.6-4a4 4 0 0 0 0 8c1.8 0 3.6-1.4 5.6-4zm0 0c2 2.6 3.8 4 5.6 4a4 4 0 0 0 0-8c-1.8 0-3.6 1.4-5.6 4z"/></svg>
+            </div>
+            <div class="header-title">Zincirimiz</div>
+        </div>
+
+        <div class="zc-page" id="chainPageBody"></div>
+
+    </div>
+
+</div>
+
 <div class="page" id="page-our-notebook">
 
     <div class="photos-page">
@@ -1077,6 +1097,14 @@
     </div>
 
   <div class="biz-menu">
+
+    <div class="biz-card" onclick="openCard('our-chain', this)">
+      <div class="biz-card-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12c-2-2.6-3.8-4-5.6-4a4 4 0 0 0 0 8c1.8 0 3.6-1.4 5.6-4zm0 0c2 2.6 3.8 4 5.6 4a4 4 0 0 0 0-8c-1.8 0-3.6 1.4-5.6 4z"/></svg>
+      </div>
+      <div class="biz-card-title">Zincirimiz</div>
+      <div class="biz-card-subtitle">Haftada 4 gün · zinciri kırma</div>
+    </div>
 
     <div class="biz-card" onclick="openCard('our-memories', this)">
   
@@ -1789,6 +1817,14 @@
   <div id="brandSheetBody"></div>
 </div>
 
+<!-- Zincirimiz: iş seçme (js/chain.js) -->
+<div class="bny-overlay" id="chainOverlay" onclick="closeSheets()"></div>
+
+<div class="bny-panel rem-sheet" id="chainSheet">
+  <div class="bny-handle"></div>
+  <div id="chainSheetBody"></div>
+</div>
+
 <!-- Defter: bilgi / hediye fikri (js/notebook.js) -->
 <div class="bny-overlay" id="notebookOverlay" onclick="closeSheets()"></div>
 
@@ -2202,7 +2238,7 @@
 </div>
 
     <script src="dailyMessages.js?v=2"></script>
-    <script type="module" src="js/firebase.js?v=41"></script>
+    <script type="module" src="js/firebase.js?v=42"></script>
     
     <script src="js/theme.js?v=10"></script>
     <script src="js/bny.js?v=4"></script>
@@ -2219,7 +2255,7 @@
 
 
 
-    <script src="js/ui.js?v=32"></script>
+    <script src="js/ui.js?v=33"></script>
 
     <script src="js/slider.js?v=6"></script>
 
@@ -2253,8 +2289,9 @@
     <script src="js/bumu-pairs.js?v=2"></script>
     <script src="js/game.js?v=6"></script>
     <script src="js/heartbeat.js?v=2"></script>
+    <script src="js/chain.js?v=1"></script>
     <script src="js/love.js?v=2"></script>
-    <script src="js/app.js?v=42"></script>
+    <script src="js/app.js?v=43"></script>
     <script src="js/brand.js?v=2"></script>
   
 </body>

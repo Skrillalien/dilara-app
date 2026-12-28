@@ -2040,6 +2040,67 @@ async function sendHeartbeat({ kind, taps, dur }) {
 
 }
 
+// ── Zincirimiz (js/chain.js) ────────────────────────────────
+// chains/{coupleId}_{uid}_{yıl}: herkesin kendi zinciri.
+// marks: yılın gün numaraları (0 = 1 Ocak; -4…-1 = önceki yılın
+// son 4 günü, ısınma halkası).
+
+function listenChains(callback) {
+
+    let unsubscribe = null;
+    let stopped = false;
+
+    getMyCouple().then(coupleId => {
+
+        if (!coupleId || stopped) return;
+
+        unsubscribe = onSnapshot(
+            query(collection(db, "chains"), where("coupleId", "==", coupleId)),
+            snap => callback(snap.docs.map(d => {
+                const data = d.data();
+                return {
+                    id: d.id,
+                    authorId: data.authorId,
+                    year: data.year,
+                    habit: data.habit || "",
+                    marks: Array.isArray(data.marks) ? data.marks.filter(Number.isInteger) : []
+                };
+            })),
+            err => console.warn("Zincir dinlenemedi:", err?.code || err)
+        );
+
+    });
+
+    return () => {
+        stopped = true;
+        unsubscribe?.();
+    };
+
+}
+
+// change: { habit } ve/veya { add: gün } / { remove: gün }
+async function saveChain(year, change = {}) {
+
+    const user = auth.currentUser;
+    const coupleId = await getMyCouple();
+
+    if (!user || !coupleId) throw new Error("COUPLE_NOT_FOUND");
+
+    const data = {
+        coupleId,
+        authorId: user.uid,
+        year,
+        updatedAt: serverTimestamp()
+    };
+
+    if (typeof change.habit === "string") data.habit = change.habit.trim().slice(0, 60);
+    if (Number.isInteger(change.add)) data.marks = arrayUnion(change.add);
+    if (Number.isInteger(change.remove)) data.marks = arrayRemove(change.remove);
+
+    await setDoc(doc(db, "chains", `${coupleId}_${user.uid}_${year}`), data, { merge: true });
+
+}
+
 function listenHeartbeats(callback) {
 
     let unsubscribe = null;
@@ -3306,6 +3367,8 @@ window.firebase = {
     sendHeartbeat,
     getSongMeta,
     listenHeartbeats,
+    listenChains,
+    saveChain,
     joinHeartbeatLive,
     listenGames,
     createGame,

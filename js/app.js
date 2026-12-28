@@ -342,6 +342,7 @@ function startWaitingApp(inviteCode) {
     startNotebook();
     startGame();
     if (typeof startHeartbeat === "function") startHeartbeat();
+    if (typeof startChain === "function") startChain();
     startLove();
     loadLastMemory();
     loadNextEvent();
@@ -490,6 +491,7 @@ function checkUserSelection() {
             startNotebook();
             startGame();
             if (typeof startHeartbeat === "function") startHeartbeat();
+            if (typeof startChain === "function") startChain();
             startLove();
             startOnThisDay();
             startProximity();

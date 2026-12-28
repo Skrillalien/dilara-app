@@ -1257,6 +1257,23 @@ const NUDGES = {
             "oyun odasında seni bekliyor 💜 Hadi bir tur, sadece ikimiz"
         ],
         page: "game"
+    },
+    // Zincirimiz → "dürt" / "haber ver" (js/chain.js)
+    chain: {
+        emoji: "🔗",
+        text: [
+            "zincirini kırma diyor 💪 Bugünü işaretledin mi?",
+            "seni dürttü: halkan seni bekliyor 🔗",
+            "bugün de yapalım diyor 💪 Zinciriniz uzasın"
+        ],
+        page: "our-chain",
+        tag: "chain"
+    },
+    chainInvite: {
+        emoji: "🔗",
+        text: "Zincirimiz'e başladı, seni de bekliyor 💌 Bir alışkanlık seç, haftada 4 gün",
+        page: "our-chain",
+        tag: "chain"
     }
 };
 
@@ -1399,7 +1416,7 @@ exports.onNudge = onDocumentCreated("nudges/{id}", async (event) => {
             ? `${label.replace(/ bugün$/, "")}ki bir anınızı hatırladı`
             : "Eski bir anınızı hatırladı"),
         data: { page: nudge.page || "mood", type: "nudge" },
-        tag: nudge.page === "game" ? "game" : nudge.page ? "remember" : "nudge",
+        tag: nudge.tag || (nudge.page === "game" ? "game" : nudge.page ? "remember" : "nudge"),
         category: "love"
     });
 
@@ -1980,6 +1997,7 @@ const AUTHORED_COLLECTIONS = [
     "misses", "moodLogs", "nudges", "letters", "letterContents", "questionAnswers",
     "water", "reminders", "fridge", "notebook", "games", "online",
     "points", "pointEvents", "coupons", "couponUses", "heartbeats", "hbPush",
+    "chains",
     // Eski slider fotoğraflarında authorId yok; onlar çift silinince gider
     "sliderImages"
 ];
@@ -3911,7 +3929,8 @@ const LOVE_POINTS = {
     streakWeek: 25,
     fridgeHeart: 2,
     water: 3,
-    dream: 30
+    dream: 30,
+    chainRing: 10
 };
 
 async function awardPoints(coupleId, uid, amount, reason, key) {
@@ -4224,5 +4243,162 @@ exports.jarDeposit = onCall(async (request) => {
     }
 
     return { ok: true, ...result };
+
+});
+
+
+
+// ═════════════════════════════════════════════════════════════
+// ZİNCİRİMİZ (js/chain.js)
+//
+// chains/{coupleId}_{uid}_{yıl}: { habit, marks: [gün] }
+// Gün 0 = 1 Ocak; -4…-1 = önceki yılın son 4 günü (ısınma halkası).
+// Halka: 7 gün (son halka yıl sonuna kadar), 4 gün işaretlenince kapanır.
+// • Halka kapanınca: Aşk Puanı + (bu haftaysa) sevgiliye bildirim
+// • Her akşam 20:30: bugün işaretlemeyen ve zinciri süren kişiye hatırlatma
+// ═════════════════════════════════════════════════════════════
+
+const CHAIN_WARM = 4;
+const CHAIN_NEED = 4;
+
+function chainDaysInYear(year) {
+    return (Date.UTC(year + 1, 0, 1) - Date.UTC(year, 0, 1)) / 86400000;
+}
+
+function chainRingOf(day) {
+    if (day < 0) return -1;
+    return Math.min(51, Math.floor(day / 7));
+}
+
+function chainRange(k, year) {
+    if (k < 0) return [-CHAIN_WARM, -1];
+    if (k >= 51) return [357, chainDaysInYear(year) - 1];
+    return [k * 7, k * 7 + 6];
+}
+
+function chainCount(marks, k, year) {
+    const [a, b] = chainRange(k, year);
+    return (marks || []).filter(d => Number.isInteger(d) && d >= a && d <= b).length;
+}
+
+// İstanbul'a göre bugün, o yılın kaçıncı günü
+function chainToday(year, date = new Date()) {
+    const t = istanbulParts(date);
+    return Math.round((Date.UTC(t.y, t.m - 1, t.d) - Date.UTC(year, 0, 1)) / 86400000);
+}
+
+exports.onChainWritten = onDocumentWritten("chains/{id}", async (event) => {
+
+    const before = event.data?.before?.data() || {};
+    const after = event.data?.after?.data();
+
+    if (!after?.coupleId || !after.authorId || !Number.isInteger(after.year)) return;
+
+    const year = after.year;
+    const prev = new Set(before.marks || []);
+    const added = (after.marks || []).filter(d => Number.isInteger(d) && !prev.has(d));
+
+    if (!added.length) return;
+
+    const rings = [...new Set(added.map(chainRingOf))];
+    const today = chainToday(year);
+    const curRing = chainRingOf(today);
+
+    for (const k of rings) {
+
+        const was = chainCount(before.marks, k, year);
+        const now = chainCount(after.marks, k, year);
+
+        if (was >= CHAIN_NEED || now < CHAIN_NEED) continue;
+
+        await awardPoints(after.coupleId, after.authorId, LOVE_POINTS.chainRing,
+            k < 0 ? "🔥 Isınma halkası" : "🔗 Halka kapandı", `chain_${event.params.id}_${k}`);
+
+        // Eski bir haftayı sonradan tamamlamak bildirim göndermez
+        if (k !== curRing) continue;
+
+        const couple = await db.doc(`couples/${after.coupleId}`).get();
+        const partnerId = (couple.get("members") || []).find(m => m !== after.authorId);
+
+        if (!partnerId) continue;
+
+        const partnerChain = await db.doc(`chains/${after.coupleId}_${partnerId}_${year}`).get();
+        const partnerDone = chainCount(partnerChain.get("marks"), k, year) >= CHAIN_NEED;
+        const name = await userName(after.authorId);
+
+        await sendPushToUser(partnerId, {
+            title: partnerDone ? "🔗 Halkanız tamam!" : `🔗 ${name} halkasını kapattı`,
+            body: partnerDone
+                ? `${name} de bu haftayı kapattı, zinciriniz uzadı 💛`
+                : partnerChain.get("habit")
+                    ? `Bu hafta sıra sende: “${String(partnerChain.get("habit")).slice(0, 60)}” 💪`
+                    : "Sen de bir alışkanlık seç, zinciri birlikte uzatın 💌",
+            data: { page: "our-chain", type: "chain" },
+            tag: "chain",
+            category: "love"
+        });
+
+    }
+
+});
+
+exports.chainReminders = onSchedule({
+    schedule: "30 20 * * *",
+    timeZone: OTD_TIMEZONE,
+    maxInstances: 1,
+    timeoutSeconds: 300
+}, async () => {
+
+    const now = new Date();
+    const y = istanbulParts(now).y;
+
+    // Bu yılın zincirleri + (28–31 Aralık'ta) gelecek yılın ısınması
+    const snap = await db.collection("chains").where("year", "in", [y, y + 1]).get();
+
+    for (const chain of snap.docs) {
+
+        try {
+
+            const data = chain.data();
+            const year = data.year;
+            const today = chainToday(year, now);
+            const marks = (data.marks || []).filter(Number.isInteger);
+
+            if (!data.habit || !data.authorId) continue;
+            if (today < -CHAIN_WARM || today >= chainDaysInYear(year)) continue;
+            if (marks.includes(today)) continue;
+
+            // Son 10 günde hiç işaretlemeyen bırakmış sayılır: rahatsız etme
+            if (!marks.some(d => d <= today && d > today - 10)) continue;
+
+            const k = chainRingOf(today);
+            const [a, b] = chainRange(k, year);
+            const count = chainCount(marks, k, year);
+
+            if (count >= CHAIN_NEED) continue;
+
+            const need = CHAIN_NEED - count;
+            let free = 0;
+            for (let d = a; d <= b; d++) if (!marks.includes(d)) free++;
+
+            // Bu hafta artık yetişmiyorsa hatırlatma yok
+            if (need > free) continue;
+
+            const left = b - today + 1;
+
+            await sendPushToUser(data.authorId, {
+                title: "🔗 Zincirini kırma",
+                body: `Bugün “${String(data.habit).slice(0, 60)}” yaptın mı? `
+                    + (need === left ? `Halka için kalan ${left} günün hepsi lazım 💪` : `Halkanın kapanmasına ${need} gün var`),
+                data: { page: "our-chain", type: "chain" },
+                tag: "chain",
+                category: "reminders"
+            });
+
+        } catch (error) {
+            logger.warn("Zincir hatırlatması gönderilemedi", { id: chain.id, error: error.message });
+        }
+
+    }
 
 });

@@ -195,6 +195,34 @@ service cloud.firestore {
       allow delete: if shared() && inMyCouple(resource.data.coupleId);
     }
 
+    // ── Zincirimiz (js/chain.js) ────────────────────────────
+    // chains/{coupleId}_{uid}_{yıl}: herkes sadece kendi zincirini
+    // yazar, ikisi de ikisini görür.
+    match /chains/{id} {
+
+      function chainValid(d) {
+        return d.authorId == me()
+          && d.year is int && d.year >= 2026 && d.year <= 2100
+          && id == d.coupleId + '_' + me() + '_' + string(d.year)
+          && d.get('habit', '') is string && d.get('habit', '').size() <= 60
+          && d.get('marks', []) is list && d.get('marks', []).size() <= 380;
+      }
+
+      allow read: if signedIn() && inMyCouple(resource.data.coupleId);
+
+      allow create: if signedIn()
+        && inMyCouple(request.resource.data.coupleId)
+        && chainValid(request.resource.data);
+
+      allow update: if signedIn()
+        && resource.data.authorId == me()
+        && inMyCouple(resource.data.coupleId)
+        && !changes().hasAny(['coupleId', 'authorId', 'year'])
+        && chainValid(request.resource.data);
+
+      allow delete: if signedIn() && resource.data.authorId == me();
+    }
+
     // ── Defter (js/notebook.js) ─────────────────────────────
     // Yazan (authorId) sevgilisi (subjectId) hakkında bilgi ve hediye
     // fikri tutar. Hediye fikirleri ve gizli bilgiler SADECE yazana
