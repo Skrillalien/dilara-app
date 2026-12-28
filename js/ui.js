@@ -791,3 +791,12 @@ function closeAppConfirm(result = false) {
     }
 
 })();
+
+
+// ── Dikey kilit ─────────────────────────────────────────────
+// Android uygulaması manifest'te dikey; ana ekrana eklenmiş PWA'da
+// tarayıcı izin verirse burada kilitlenir. Olmazsa yatayda
+// "Telefonunu dik tut" uyarısı çıkar (css: .rotate-hint).
+try {
+    screen.orientation?.lock?.("portrait")?.catch?.(() => {});
+} catch (e) {}
