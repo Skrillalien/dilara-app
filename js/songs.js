@@ -218,6 +218,7 @@ async function fetchSongMeta(link) {
 let songLinkMeta = { platform: null, cover: null };
 let songLinkTimer = null;
 let songLinkRequestId = 0;
+const songArtistPlaceholder = document.getElementById("songArtist")?.placeholder || "Sanatçı";
 
 function onSongLinkInput() {
 
@@ -259,6 +260,26 @@ function onSongLinkInput() {
             meta.cover,
             meta.title || "Link tanındı"
         );
+
+        // Spotify'ın hızlı bilgisi sanatçıyı vermiyor: sunucudan iste
+        if (platform === "spotify" && !artistInput.value.trim()) {
+
+            artistInput.placeholder = "Sanatçı aranıyor…";
+
+            const extra = await window.firebase.getSongMeta?.(link).catch(() => null);
+
+            artistInput.placeholder = songArtistPlaceholder;
+
+            if (requestId !== songLinkRequestId || !extra) return;
+
+            if (extra.artist && !artistInput.value.trim()) artistInput.value = extra.artist;
+            if (extra.title && !titleInput.value.trim()) titleInput.value = extra.title;
+            if (!songLinkMeta.cover && extra.cover) {
+                songLinkMeta.cover = extra.cover;
+                preview.innerHTML = renderSongPreview(platform, extra.cover, extra.title || meta.title || "Link tanındı");
+            }
+
+        }
 
     }, 350);
 
