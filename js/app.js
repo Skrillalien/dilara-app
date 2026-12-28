@@ -341,6 +341,7 @@ function startWaitingApp(inviteCode) {
     startFridge();
     startNotebook();
     startGame();
+    if (typeof startHeartbeat === "function") startHeartbeat();
     startLove();
     loadLastMemory();
     loadNextEvent();
@@ -488,6 +489,7 @@ function checkUserSelection() {
             startFridge();
             startNotebook();
             startGame();
+            if (typeof startHeartbeat === "function") startHeartbeat();
             startLove();
             startOnThisDay();
             startProximity();
