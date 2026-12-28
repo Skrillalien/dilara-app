@@ -55,6 +55,7 @@ const SHEETS = {
     reminderSheet:    { overlay: "reminderOverlay", close: () => closeReminderSheet() },
     fridgeSheet:      { overlay: "fridgeOverlay", close: () => closeFridgeSheet() },
     notebookSheet:    { overlay: "notebookOverlay", close: () => closeNotebookSheet() },
+    chainSheet:       { overlay: "chainOverlay", close: () => closeChainSheet() },
     brandSheet:       { overlay: "brandOverlay", close: () => closeBrandSheet() },
     loveSheet:        { overlay: "loveOverlay", close: () => closeLoveSheet() }
 };
@@ -328,6 +329,11 @@ function showPage(page) {
     if (page === "our-questions" && typeof renderQuestionArchive === "function") {
         startQuestions();
         renderQuestionArchive();
+    }
+
+    if (page === "our-chain" && typeof renderChainPage === "function") {
+        startChain();
+        renderChainPage();
     }
 
     if (page === "our-letters" && typeof renderLetters === "function") {
